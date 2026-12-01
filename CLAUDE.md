@@ -108,6 +108,8 @@ bun run web:dev         # Start only web app (port 3500)
 bun run api:dev         # Start only API server (port 3501)
 ```
 
+Astro 7 detects agent shells and may background `astro dev`, so turbo can report the foreground task complete while the server keeps running. Inspect or stop it from `apps/web` with `bunx astro dev status` / `bunx astro dev logs` / `bunx astro dev stop`.
+
 ### Database commands (from apps/api)
 
 ```bash
@@ -145,7 +147,7 @@ bun run db:seed:d1                # Seed puzzles into D1 (production)
 
 ### Styling
 
-- **Tailwind CSS** for styling with custom design tokens
+- **Tailwind CSS v4** for styling with custom design tokens; its output requires Safari 16.4+, Chrome 111+, or Firefox 128+ (cascade layers, `@property`, and `color-mix()`)
 - **class-variance-authority** and **clsx** for conditional styling
 - **tailwind-merge** for class merging utilities
 
@@ -185,9 +187,9 @@ AI responses must follow strict JSON format with move notation and reasoning. Th
 
 ### Web App
 
-- **Astro 4.x** - SSR framework with React integration
-- **React 18** - UI library
-- **Tailwind CSS** - Utility-first CSS framework
+- **Astro 7.x** - SSR framework with React integration
+- **React 19** - UI library
+- **Tailwind CSS v4** - Utility-first CSS framework
 - **class-variance-authority**, **clsx**, **tailwind-merge** - Styling utilities
 - **@supabase/supabase-js**, **@supabase/ssr** - Supabase client for authentication
 

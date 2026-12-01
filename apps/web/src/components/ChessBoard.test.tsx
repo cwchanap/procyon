@@ -31,6 +31,7 @@ function renderBoard(
 	options?: {
 		orientation?: 'white' | 'black';
 		disabled?: boolean;
+		highlightSquares?: { row: number; col: number }[];
 		onSquareClick?: (position: { row: number; col: number }) => void;
 	}
 ) {
@@ -41,6 +42,7 @@ function renderBoard(
 			selectedSquare={null}
 			possibleMoves={[]}
 			onSquareClick={onSquareClick}
+			highlightSquares={options?.highlightSquares}
 			orientation={options?.orientation}
 			disabled={options?.disabled}
 		/>
@@ -166,4 +168,24 @@ test('disabled behavior is unchanged under black orientation', () => {
 	expect((topLeft as HTMLButtonElement | null)?.disabled).toBe(true);
 	fireEvent.click(topLeft!);
 	expect(onSquareClick).not.toHaveBeenCalled();
+});
+
+test('highlighted squares use a Tailwind v4 opacity modifier', () => {
+	const board = createCornerBoard();
+	const { container } = renderBoard(board, {
+		highlightSquares: [{ row: 0, col: 0 }],
+	});
+
+	const square = container.querySelector('button[aria-label="Square 0-0"]');
+	expect(square?.className).toContain('ring-chess/60');
+	expect(square?.className).not.toContain('ring-opacity-60');
+});
+
+test('disabled squares do not carry conflicting cursor utilities', () => {
+	const board = createCornerBoard();
+	const { container } = renderBoard(board, { disabled: true });
+
+	const square = container.querySelector('button[aria-label="Square 0-0"]');
+	expect(square?.className).toContain('cursor-not-allowed');
+	expect(square?.className).not.toContain('cursor-pointer');
 });

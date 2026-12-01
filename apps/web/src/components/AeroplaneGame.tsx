@@ -140,12 +140,11 @@ const AeroplaneGame: React.FC<AeroplaneGameProps> = ({ controllerOptions }) => {
 	);
 
 	return (
-		<div className='space-y-8'>
+		<div className='flex flex-col gap-8'>
 			<PageHeader
 				eyebrow='Aeroplane Chess'
 				title='Aeroplane Chess'
 				accent='aeroplane'
-				className='mb-8'
 			/>
 			<p className='max-w-2xl text-base leading-relaxed text-ivory-dim'>
 				Pilot four planes around the shared track, chain matching-colour jumps,

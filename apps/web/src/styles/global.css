@@ -83,4 +83,10 @@
   * {
     border-color: hsl(var(--border));
   }
+
+  /* Tailwind v4's preflight no longer restores the pointer affordance. */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
 }

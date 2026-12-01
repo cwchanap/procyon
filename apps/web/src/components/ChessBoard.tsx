@@ -80,11 +80,11 @@ const ChessBoard: React.FC<ChessBoardProps> = ({
 				aria-label={`Square ${row}-${col}`}
 				disabled={disabled}
 				className={`
-          w-16 h-16 flex items-center justify-center cursor-pointer relative p-0
+          w-16 h-16 flex items-center justify-center relative p-0
           ${squareColor}
           ${isSelected ? 'ring-2 ring-brass ring-inset' : ''}
-          ${isHighlighted ? 'ring-2 ring-chess ring-opacity-60 ring-inset' : ''}
-          ${disabled ? 'cursor-not-allowed' : ''}
+          ${isHighlighted ? 'ring-2 ring-chess/60 ring-inset' : ''}
+          ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}
           transition-colors duration-150
         `}
 				onClick={() => onSquareClick({ row, col })}

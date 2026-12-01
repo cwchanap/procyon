@@ -78,12 +78,12 @@ const XiangqiBoard: React.FC<XiangqiBoardProps> = ({
 				aria-label={`Square ${row}-${col}`}
 				disabled={disabled}
 				className={`
-                    w-12 h-12 flex items-center justify-center cursor-pointer relative p-0
+                    w-12 h-12 flex items-center justify-center relative p-0
                     border border-xiangqi/20
                     ${baseBg}
                     ${isSelected ? 'ring-2 ring-xiangqi ring-inset' : ''}
                     ${isHighlighted ? 'ring-2 ring-xiangqi/60 ring-inset' : ''}
-                    ${disabled ? 'cursor-not-allowed' : ''}
+                    ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}
                     transition-colors duration-150
                 `}
 				onClick={() => onSquareClick({ row, col })}

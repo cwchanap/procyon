@@ -436,7 +436,7 @@ export function ProfilePage() {
 
 					{/* Add/Edit Configuration */}
 					<Panel raised className='mb-6 p-4'>
-						<h4 className='text-md font-medium text-ivory mb-3'>
+						<h4 className='text-base font-medium text-ivory mb-3'>
 							{editingConfigId ? 'Edit Configuration' : 'Add New Configuration'}
 						</h4>
 
