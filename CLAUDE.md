@@ -25,7 +25,7 @@ packages/         # Shared packages (currently empty)
 
 ### Web App (`apps/web`)
 
-- **Framework**: Astro SSR with React integration and Tailwind CSS
+- **Framework**: Astro 7 SSR with React 19 integration and Tailwind CSS v4 (CSS-first config in `src/styles/global.css`). Astro 7 runs on Node, not Bun: local dev/build needs Node >=22.23.4 on PATH (CI uses Node 24).
 - **Game Engines**: Each variant follows the same modular pattern in `src/lib/{chess,xiangqi,shogi,jungle}/`:
   - `types.ts` - Core types (pieces, moves, game state)
   - `board.ts` - Board representation and piece management
