@@ -1,5 +1,6 @@
 ---
 import AppNavBar from '../components/AppNavBar.tsx';
+import '../styles/global.css';
 
 export interface Props {
   title?: string;
@@ -149,10 +150,6 @@ const themeBootstrap = `(function(){try{var k='procyon-theme';var s=localStorage
 
   html {
     background: hsl(var(--ink-900));
-  }
-
-  * {
-    border-color: hsl(var(--border));
   }
 
   #procyon-client-auth-nav {

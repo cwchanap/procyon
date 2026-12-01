@@ -6,9 +6,8 @@ let happyWindow: Window;
 let timerCleanupInstalled = false;
 
 function clearFakeTimerMarker(): void {
-	delete (
-		globalThis.setTimeout as typeof setTimeout & { clock?: unknown }
-	).clock;
+	delete (globalThis.setTimeout as typeof setTimeout & { clock?: unknown })
+		.clock;
 }
 
 function installTimerCleanup(): void {
@@ -56,7 +55,14 @@ export function setupReactDom() {
 		jest.useRealTimers();
 	});
 
-	afterAll(() => {
+	afterAll(async () => {
+		// React 19's scheduler queues trailing macrotasks that read `window.event`
+		// when they fire. Deleting the globals synchronously makes those tasks
+		// throw "window is not defined" between files, so drain a few macrotask
+		// cycles before tearing down.
+		for (let i = 0; i < 5; i++) {
+			await new Promise(resolve => setTimeout(resolve, 0));
+		}
 		const g = globalThis as unknown as Record<string, unknown>;
 		for (const key of [
 			'document',

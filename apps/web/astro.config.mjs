@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
-import tailwind from '@astrojs/tailwind';
+import tailwindcss from '@tailwindcss/vite';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -63,7 +63,16 @@ if (process.env.SUPABASE_ANON_KEY && !process.env.PUBLIC_SUPABASE_ANON_KEY) {
 }
 
 export default defineConfig({
-  integrations: [react(), tailwind()],
+  integrations: [react()],
+  vite: {
+    plugins: [tailwindcss()],
+    resolve: {
+      // Bundle cookie into server/prerender bundles: astro imports cookie@2 (nested)
+      // while @supabase/ssr imports cookie@1 (hoisted root) — externalized imports
+      // would resolve to the wrong copy at runtime.
+      noExternal: ['cookie'],
+    },
+  },
   devToolbar: {
     enabled: false,
   },

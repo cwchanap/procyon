@@ -788,7 +788,7 @@ const XiangqiGame: React.FC = () => {
 									value={aiPlayer}
 									onChange={e => setAIPlayer(e.target.value as 'red' | 'black')}
 									disabled={gameActive}
-									className='rounded-md border border-line bg-ink-800 px-2 py-1.5 text-sm text-ivory focus:outline-none focus-visible:ring-2 focus-visible:ring-brass disabled:cursor-not-allowed disabled:opacity-50'
+									className='rounded-md border border-line bg-ink-800 px-2 py-1.5 text-sm text-ivory focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brass disabled:cursor-not-allowed disabled:opacity-50'
 								>
 									<option value='black'>AI plays Black (黑方)</option>
 									<option value='red'>AI plays Red (红方)</option>

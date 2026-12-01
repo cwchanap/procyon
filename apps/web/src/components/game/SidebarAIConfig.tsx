@@ -157,7 +157,7 @@ const SidebarAIConfig: React.FC = () => {
 							value={config.provider}
 							onChange={e => onProviderChange(e.target.value as AIProvider)}
 							disabled={isProviderSwitching || !hydrated || isRehydrating}
-							className='w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-sm text-ivory focus:outline-none focus-visible:ring-2 focus-visible:ring-brass disabled:cursor-not-allowed disabled:opacity-50'
+							className='w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-sm text-ivory focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brass disabled:cursor-not-allowed disabled:opacity-50'
 						>
 							{providerOptions.map(o => (
 								<option key={o.value} value={o.value}>
@@ -176,7 +176,7 @@ const SidebarAIConfig: React.FC = () => {
 							value={currentModel}
 							disabled={isProviderSwitching || !hydrated || isRehydrating}
 							onChange={e => setModel(e.target.value)}
-							className='w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-sm text-ivory focus:outline-none focus-visible:ring-2 focus-visible:ring-brass disabled:cursor-not-allowed disabled:opacity-50'
+							className='w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-sm text-ivory focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brass disabled:cursor-not-allowed disabled:opacity-50'
 						>
 							{models.map(o => (
 								<option key={o.value} value={o.value}>

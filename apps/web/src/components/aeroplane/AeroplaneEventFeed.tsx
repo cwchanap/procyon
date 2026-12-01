@@ -237,7 +237,7 @@ export const AeroplaneEventFeed: React.FC<AeroplaneEventFeedProps> = ({
 					{!isDesktop && (
 						<button
 							type='button'
-							className='min-h-11 rounded-md border border-line px-3 text-sm text-ivory-dim transition-colors hover:bg-ink-600 hover:text-ivory motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900'
+							className='min-h-11 rounded-md border border-line px-3 text-sm text-ivory-dim transition-colors hover:bg-ink-600 hover:text-ivory motion-reduce:transition-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900'
 							aria-expanded={open}
 							aria-controls={contentId}
 							aria-label='Event feed'

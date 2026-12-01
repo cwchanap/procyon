@@ -145,7 +145,7 @@ const JungleBoard: React.FC<JungleBoardProps> = ({
 			</div>
 
 			{/* Board */}
-			<div className='flex space-x-1'>
+			<div className='flex gap-1'>
 				{/* Row labels */}
 				<div className='flex flex-col space-y-1 mr-2'>
 					{JUNGLE_RANKS.map((rank, index) => (
@@ -212,7 +212,7 @@ const JungleBoard: React.FC<JungleBoardProps> = ({
 			</div>
 
 			{/* Legend */}
-			<div className='mt-4 p-4 bg-ink-700 border border-line rounded-lg max-w-2xl'>
+			<div className='p-4 bg-ink-700 border border-line rounded-lg max-w-2xl'>
 				<h3 className='text-sm font-semibold mb-2 text-ivory'>
 					Terrain Legend:
 				</h3>

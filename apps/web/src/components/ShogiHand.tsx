@@ -18,7 +18,7 @@ interface ShogiHandProps {
 }
 
 const handContainerVariants = cva(
-	'flex flex-col items-center p-2 bg-ink-700 border rounded-lg shadow-sm min-h-[100px] w-48',
+	'flex flex-col items-center p-2 bg-ink-700 border rounded-lg shadow-xs min-h-[100px] w-48',
 	{
 		variants: {
 			color: {
