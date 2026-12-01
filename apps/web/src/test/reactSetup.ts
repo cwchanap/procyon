@@ -1,5 +1,5 @@
 import { beforeAll, afterAll, afterEach, jest } from 'bun:test';
-import { cleanup } from '@testing-library/react';
+import { act, cleanup } from '@testing-library/react';
 import { Window } from 'happy-dom';
 
 let happyWindow: Window;
@@ -56,13 +56,15 @@ export function setupReactDom() {
 	});
 
 	afterAll(async () => {
-		// React 19's scheduler queues trailing macrotasks that read `window.event`
-		// when they fire. Deleting the globals synchronously makes those tasks
-		// throw "window is not defined" between files, so drain a few macrotask
-		// cycles before tearing down.
-		for (let i = 0; i < 5; i++) {
+		// React 19 schedules trailing work through setImmediate when available.
+		// Flush those queues inside act while `window` still exists; React's
+		// update-priority path reads `window.event` without a guard.
+		await act(async () => {
 			await new Promise(resolve => setTimeout(resolve, 0));
-		}
+			await new Promise(resolve => setImmediate(resolve));
+		});
+		// `window.close()` is a no-op for this openerless window; close happy-dom's timers first.
+		await happyWindow.happyDOM.close();
 		const g = globalThis as unknown as Record<string, unknown>;
 		for (const key of [
 			'document',
@@ -84,6 +86,5 @@ export function setupReactDom() {
 		]) {
 			delete g[key];
 		}
-		happyWindow.close();
 	});
 }

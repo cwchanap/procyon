@@ -35,6 +35,12 @@ describe('cn utility', () => {
 		expect(cn('text-sm font-bold', 'text-lg')).toBe('font-bold text-lg');
 	});
 
+	test('keeps Tailwind v4 outline style and color utilities distinct', () => {
+		expect(
+			cn('focus-visible:outline-hidden', 'focus-visible:outline-brass')
+		).toBe('focus-visible:outline-hidden focus-visible:outline-brass');
+	});
+
 	test('handles arrays of class names', () => {
 		expect(cn(['foo', 'bar'])).toBe('foo bar');
 	});

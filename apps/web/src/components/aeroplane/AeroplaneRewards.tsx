@@ -150,7 +150,7 @@ const AeroplaneRewards: React.FC<AeroplaneRewardsProps> = ({
 			aria-label='Match rewards'
 			data-testid='aeroplane-rewards'
 		>
-			<div className='space-y-3 p-4'>
+			<div className='flex flex-col gap-3 p-4'>
 				<div className='flex items-baseline justify-between gap-2'>
 					<p className='text-xs font-mono uppercase tracking-[0.18em] text-ivory-dim'>
 						Match rewards

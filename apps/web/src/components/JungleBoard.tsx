@@ -80,21 +80,21 @@ const JungleBoard: React.FC<JungleBoardProps> = ({
 
 		const baseClasses = `
             w-16 h-16 border-2 flex items-center justify-center text-2xl font-bold
-            cursor-pointer transition-all duration-200 relative p-0
+            transition-all duration-200 relative p-0
             ${getTerrainColor(terrainData)}
-            ${disabled ? 'cursor-not-allowed' : ''}
+            ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}
         `;
 
 		if (isSelected(row, col)) {
-			return `${baseClasses} ring-4 ring-brass ring-opacity-75 z-10`;
+			return `${baseClasses} ring-4 ring-brass/75 z-10`;
 		}
 
 		if (isPossibleMove(row, col)) {
-			return `${baseClasses} ring-2 ring-jungle ring-opacity-75`;
+			return `${baseClasses} ring-2 ring-jungle/75`;
 		}
 
 		if (isHighlighted(row, col)) {
-			return `${baseClasses} ring-2 ring-shogi ring-opacity-75`;
+			return `${baseClasses} ring-2 ring-shogi/75`;
 		}
 
 		return baseClasses;
