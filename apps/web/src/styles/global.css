@@ -1,0 +1,86 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Nocturne palette — CSS-variable-backed so .light/.dark flip the theme.
+     v3's `hsl(var(--x) / <alpha-value>)` is dropped: v4 applies opacity
+     modifiers itself via color-mix. */
+  --color-ink-900: hsl(var(--ink-900));
+  --color-ink-800: hsl(var(--ink-800));
+  --color-ink-700: hsl(var(--ink-700));
+  --color-ink-600: hsl(var(--ink-600));
+
+  --color-ivory: hsl(var(--ivory));
+  --color-ivory-dim: hsl(var(--ivory-dim));
+
+  --color-brass: hsl(var(--brass));
+  --color-brass-bright: hsl(var(--brass-bright));
+
+  /* Subtle borders: alpha baked in (no /alpha usage exists in the codebase). */
+  --color-line: hsl(var(--line) / 0.08);
+  --color-line-brass: hsl(var(--line-brass) / 0.45);
+
+  /* per-variant accents + board square hexes — constant across themes */
+  --color-chess: #c8a24b;
+  --color-chess-board: #2a2620; /* chess light square */
+  --color-chess-deep: #1c1916; /* chess dark square */
+
+  --color-xiangqi: #c8402f;
+  --color-xiangqi-light: #e0654f; /* red-player piece tint (Jungle) */
+  --color-xiangqi-board: #241513; /* xiangqi base square */
+  --color-xiangqi-river: #2d1a16; /* xiangqi river square */
+  --color-xiangqi-palace: #3a211c; /* xiangqi palace square */
+
+  --color-shogi: #3e5c8a;
+  --color-shogi-light: #7ba0d6; /* blue-player piece tint (Jungle) */
+  --color-shogi-board: #23283a; /* shogi board square */
+  --color-shogi-deep: #181b26; /* shogi promotion-zone square */
+
+  --color-jungle: #3e8c6f;
+  --color-jungle-water: #16323b; /* jungle water square */
+  --color-jungle-den: #1f3029; /* jungle den / normal-land square */
+
+  --color-aeroplane: #4f8fd8;
+
+  /* shadcn semantic tokens (values from :root, see Layout.astro) */
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-accent-red: hsl(var(--accent-red));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+
+  --font-display: Fraunces, Georgia, serif;
+  --font-sans: 'Hanken Grotesk', system-ui, sans-serif;
+  --font-mono: 'Spline Sans Mono', ui-monospace, monospace;
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+
+  --shadow-panel: 0 24px 60px -20px rgba(0, 0, 0, 0.7);
+}
+
+@layer base {
+  /* Default border color for bare `border` utilities (was an unlayered
+     universal rule in v3; in v4 unlayered styles beat all layered
+     utilities, so it must live in the base layer). */
+  * {
+    border-color: hsl(var(--border));
+  }
+}

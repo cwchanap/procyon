@@ -24,29 +24,28 @@
     "typecheck": "astro sync && tsc --noEmit"
   },
   "dependencies": {
-    "@astrojs/react": "^3.6.2",
-    "@astrojs/tailwind": "^5.1.1",
+    "@astrojs/react": "^7.1.9",
     "@procyon/game-core": "workspace:*",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
-    "@types/react": "^18.3.5",
-    "@types/react-dom": "^18.3.0",
-    "astro": "^4.15.2",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "astro": "^7.4.13",
     "chess.js": "1.4.0",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.1",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "stockfish": "18.0.8",
     "tailwind-merge": "^2.3.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
-    "@tailwindcss/typography": "^0.5.20",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
     "happy-dom": "^21.0.4",
-    "tailwindcss": "^3.4.10"
+    "tailwindcss": "^4.3.5",
+    "@tailwindcss/vite": "^4.3.5"
   }
 }

@@ -1085,7 +1085,7 @@ export const AeroplaneBoard: React.FC<AeroplaneBoardProps> = ({
 										event.preventDefault();
 										activatePlane(plane.id);
 									}}
-									className={`min-h-11 touch-manipulation rounded-md border px-3 py-2 text-left text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900 ${
+									className={`min-h-11 touch-manipulation rounded-md border px-3 py-2 text-left text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900 ${
 										active
 											? 'border-brass bg-brass text-ink-900'
 											: 'border-line bg-ink-700 text-ivory hover:bg-ink-600'

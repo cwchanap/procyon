@@ -91,7 +91,7 @@ export const AeroplaneSetup: React.FC<AeroplaneSetupProps> = ({
 							onClick={() => {
 								onChange({ mode: value });
 							}}
-							className={`min-h-11 rounded-md border px-2 text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900 ${
+							className={`min-h-11 rounded-md border px-2 text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900 ${
 								setup.mode === value
 									? 'border-brass bg-brass text-ink-900'
 									: 'border-line bg-ink-700 text-ivory-dim hover:bg-ink-600 hover:text-ivory'
@@ -134,7 +134,7 @@ export const AeroplaneSetup: React.FC<AeroplaneSetupProps> = ({
 							onClick={() => {
 								onChange({ rulePreset: value });
 							}}
-							className={`min-h-11 rounded-md border px-2 text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900 ${
+							className={`min-h-11 rounded-md border px-2 text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900 ${
 								setup.rulePreset === value
 									? 'border-brass bg-brass text-ink-900'
 									: 'border-line bg-ink-700 text-ivory-dim hover:bg-ink-600 hover:text-ivory'
@@ -148,27 +148,27 @@ export const AeroplaneSetup: React.FC<AeroplaneSetupProps> = ({
 
 			<div className='grid gap-4 sm:grid-cols-2'>
 				<label className='space-y-1 text-sm text-ivory'>
-					<span>Victory target</span>
+					<span className='block'>Victory target</span>
 					<select
 						aria-label='Victory target'
 						value={setup.victoryTarget}
 						onChange={event =>
 							manualChange('victoryTarget', Number(event.target.value) as 2 | 4)
 						}
-						className='min-h-11 w-full rounded-md border border-line bg-ink-800 px-3 py-2 text-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass'
+						className='min-h-11 w-full rounded-md border border-line bg-ink-800 px-3 py-2 text-ivory focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brass'
 					>
 						<option value='2'>2 planes</option>
 						<option value='4'>4 planes</option>
 					</select>
 				</label>
 				<label className='space-y-1 text-sm text-ivory'>
-					<span>Human colour</span>
+					<span className='block'>Human colour</span>
 					<select
 						value={setup.humanColor}
 						onChange={event =>
 							manualChange('humanColor', event.target.value as AeroplaneColor)
 						}
-						className='min-h-11 w-full rounded-md border border-line bg-ink-800 px-3 py-2 text-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass'
+						className='min-h-11 w-full rounded-md border border-line bg-ink-800 px-3 py-2 text-ivory focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brass'
 					>
 						{COLORS.map(color => (
 							<option key={color} value={color}>
@@ -181,28 +181,28 @@ export const AeroplaneSetup: React.FC<AeroplaneSetupProps> = ({
 
 			<div className='grid gap-4 sm:grid-cols-2'>
 				<label className='space-y-1 text-sm text-ivory'>
-					<span>Dice mode</span>
+					<span className='block'>Dice mode</span>
 					<select
 						aria-label='Dice mode'
 						value={setup.diceMode}
 						onChange={event =>
 							manualChange('diceMode', event.target.value as DiceMode)
 						}
-						className='min-h-11 w-full rounded-md border border-line bg-ink-800 px-3 py-2 text-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass'
+						className='min-h-11 w-full rounded-md border border-line bg-ink-800 px-3 py-2 text-ivory focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brass'
 					>
 						<option value='fair'>Fair Dice</option>
 						<option value='relaxed'>Relaxed Dice</option>
 					</select>
 				</label>
 				<label className='space-y-1 text-sm text-ivory'>
-					<span>Launch rule</span>
+					<span className='block'>Launch rule</span>
 					<select
 						aria-label='Launch rule'
 						value={setup.launchRule}
 						onChange={event =>
 							manualChange('launchRule', event.target.value as LaunchRule)
 						}
-						className='min-h-11 w-full rounded-md border border-line bg-ink-800 px-3 py-2 text-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass'
+						className='min-h-11 w-full rounded-md border border-line bg-ink-800 px-3 py-2 text-ivory focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brass'
 					>
 						<option value='six'>Launch on six</option>
 						<option value='five-or-six'>Launch on five or six</option>
@@ -211,14 +211,14 @@ export const AeroplaneSetup: React.FC<AeroplaneSetupProps> = ({
 			</div>
 
 			<label className='block space-y-1 text-sm text-ivory'>
-				<span>Finish rule</span>
+				<span className='block'>Finish rule</span>
 				<select
 					aria-label='Finish rule'
 					value={setup.finishRule}
 					onChange={event =>
 						manualChange('finishRule', event.target.value as FinishRule)
 					}
-					className='min-h-11 w-full rounded-md border border-line bg-ink-800 px-3 py-2 text-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass'
+					className='min-h-11 w-full rounded-md border border-line bg-ink-800 px-3 py-2 text-ivory focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brass'
 				>
 					<option value='exact'>Exact finish</option>
 					<option value='bounce'>Bounce finish</option>
@@ -272,7 +272,7 @@ export const AeroplaneSetup: React.FC<AeroplaneSetupProps> = ({
 									onClick={() => {
 										if (unlocked) progress.setSelectedSkin(entry.id);
 									}}
-									className={`flex min-h-11 flex-col items-center gap-1 rounded-md border px-2 py-2 text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900 ${
+									className={`flex min-h-11 flex-col items-center gap-1 rounded-md border px-2 py-2 text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900 ${
 										selected
 											? 'border-brass bg-brass text-ink-900'
 											: 'border-line bg-ink-700 text-ivory-dim'

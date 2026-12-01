@@ -202,7 +202,7 @@ export default function PlayHistoryPage() {
 			<div className='mx-auto max-w-4xl px-6 py-12 space-y-8'>
 				<PageHeader eyebrow='Archive' title='Play History' />
 
-				<p className='text-ivory-dim max-w-2xl -mt-4'>
+				<p className='text-ivory-dim max-w-2xl'>
 					Review your recent matches across every variant, monitor your results,
 					and spot trends in your progress.
 				</p>

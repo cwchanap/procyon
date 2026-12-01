@@ -676,7 +676,7 @@ const JungleGame: React.FC = () => {
 										setAIPlayer(e.target.value as JunglePieceColor)
 									}
 									disabled={gameActive}
-									className='rounded-md border border-line bg-ink-800 px-2 py-1.5 text-sm text-ivory focus:outline-none focus-visible:ring-2 focus-visible:ring-brass disabled:cursor-not-allowed disabled:opacity-50'
+									className='rounded-md border border-line bg-ink-800 px-2 py-1.5 text-sm text-ivory focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brass disabled:cursor-not-allowed disabled:opacity-50'
 								>
 									<option value='blue'>AI plays Blue (蓝方)</option>
 									<option value='red'>AI plays Red (红方)</option>
