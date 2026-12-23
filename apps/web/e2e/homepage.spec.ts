@@ -1,35 +1,67 @@
 import { test, expect } from '@playwright/test';
 
+const GAMES = [
+	{ name: 'Chess', path: '/chess' },
+	{ name: 'Aeroplane', path: '/aeroplane' },
+	{ name: 'Xiangqi', path: '/xiangqi' },
+	{ name: 'Shogi', path: '/shogi' },
+	{ name: 'Jungle', path: '/jungle' },
+];
+
 test.describe('Homepage', () => {
 	test('should load the homepage successfully', async ({ page }) => {
 		await page.goto('/');
 
 		await expect(page).toHaveTitle('Chess Games');
 		await expect(
-			page.getByRole('heading', { name: 'Procyon Chess' })
-		).toBeVisible();
-		await expect(
-			page.getByText(
-				'Five games. One board room. Play Chess, Xiangqi, Shogi, and Jungle'
-			)
-		).toBeVisible();
-		await expect(
-			page.getByText('Aeroplane Chess uses built-in local heuristic rivals.')
+			page.getByRole('heading', { name: 'Pick a board' })
 		).toBeVisible();
 	});
 
 	test('should display chess game options', async ({ page }) => {
 		await page.goto('/');
+		const links = page.getByTestId('game-cards').getByRole('link');
 
-		// Check for some of the chess variants
-		await expect(
-			page.getByRole('heading', { name: 'Standard Chess' })
-		).toBeVisible();
-		await expect(
-			page.getByRole('heading', { name: 'Chinese Chess' })
-		).toBeVisible();
-		await expect(
-			page.getByRole('heading', { name: 'Japanese Chess (Shogi)' })
-		).toBeVisible();
+		await expect(links).toHaveCount(GAMES.length);
+		for (const [index, game] of GAMES.entries()) {
+			await expect(links.nth(index)).toHaveAccessibleName(game.name);
+			await expect(links.nth(index)).toHaveAttribute('href', game.path);
+		}
 	});
+
+	for (const viewport of [
+		{ width: 390, height: 844 },
+		{ width: 1440, height: 900 },
+	]) {
+		test(`should fit all five boards on a ${viewport.width}x${viewport.height} screen`, async ({
+			page,
+		}) => {
+			await page.setViewportSize(viewport);
+			await page.goto('/');
+			await page
+				.locator('[data-testid="game-cards"][data-hydrated="true"]')
+				.waitFor({ state: 'visible', timeout: 15000 });
+			// The rail on desktop, the bottom tabs on phones.
+			const nav = page.getByRole('navigation', { name: 'Main navigation' });
+			await expect(nav).toBeVisible({ timeout: 15000 });
+
+			const size = await page.evaluate(() => ({
+				width: document.documentElement.scrollWidth,
+				height: document.documentElement.scrollHeight,
+			}));
+			expect(size.width).toBeLessThanOrEqual(viewport.width);
+			expect(size.height).toBeLessThanOrEqual(viewport.height);
+
+			const links = page.getByTestId('game-cards').getByRole('link');
+			await expect(links).toHaveCount(GAMES.length);
+			// Phone tabs cover the bottom of the screen; the desktop rail does not.
+			const bottom =
+				viewport.width < 1024 ? (await nav.boundingBox())!.y : viewport.height;
+			for (const link of await links.all()) {
+				await expect(link).toBeInViewport({ ratio: 1 });
+				const box = (await link.boundingBox())!;
+				expect(box.y + box.height).toBeLessThanOrEqual(bottom);
+			}
+		});
+	}
 });

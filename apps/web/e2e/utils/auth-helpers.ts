@@ -24,6 +24,9 @@ const FIXTURE_USER: TestUser = {
 	password: '',
 };
 
+const apiBaseUrl = (): string =>
+	normalizeEnvValue(process.env.PUBLIC_API_URL) || 'http://localhost:3501/api';
+
 export class AuthHelper {
 	constructor(public page: Page) {}
 
@@ -33,7 +36,7 @@ export class AuthHelper {
 			return true;
 		}
 
-		// AppShell renders auth controls in <aside> (desktop rail) and <nav>
+		// AppShell renders its navigation in <aside> (desktop rail) and <nav>
 		// (mobile bottom bar). Scope to both to avoid matching unrelated CTAs
 		// elsewhere on the page.
 		const shellLocator = this.page.locator('aside, nav');
@@ -83,9 +86,6 @@ export class AuthHelper {
 	 */
 	async loginViaApi(user?: TestUser): Promise<void> {
 		const testUser = user ?? FIXTURE_USER;
-		const apiBase =
-			normalizeEnvValue(process.env.PUBLIC_API_URL) ||
-			'http://localhost:3501/api';
 
 		// Build a test-claim token that the server accepts in non-production mode
 		const claimPayload = `test-claim:${JSON.stringify({
@@ -95,10 +95,13 @@ export class AuthHelper {
 			name: testUser.username,
 		})}`;
 
-		const response = await this.page.request.post(`${apiBase}/auth/google`, {
-			headers: { 'Content-Type': 'application/json' },
-			data: { id_token: claimPayload },
-		});
+		const response = await this.page.request.post(
+			`${apiBaseUrl()}/auth/google`,
+			{
+				headers: { 'Content-Type': 'application/json' },
+				data: { id_token: claimPayload },
+			}
+		);
 
 		expect(response.ok()).toBe(true);
 
@@ -170,25 +173,15 @@ export class AuthHelper {
 	}
 
 	/**
-	 * Click the logout button
+	 * Sign out with the button on the Profile page
 	 */
 	async logout(): Promise<void> {
 		if (await this.isUnauthenticatedState()) {
 			return;
 		}
 
-		// AppShell exposes Sign Out as a direct button (no dropdown): in the
-		// desktop <aside> user chip or the mobile <nav> bottom bar. Click the
-		// visible one.
-		const signOutButtons = this.page.getByRole('button', { name: 'Sign Out' });
-		const count = await signOutButtons.count();
-		for (let i = 0; i < count; i++) {
-			const button = signOutButtons.nth(i);
-			if (await button.isVisible().catch(() => false)) {
-				await button.click();
-				break;
-			}
-		}
+		await this.page.goto('/profile');
+		await this.page.getByRole('button', { name: 'Sign Out' }).click();
 
 		await expect
 			.poll(() => this.isUnauthenticatedState(), {
@@ -198,23 +191,28 @@ export class AuthHelper {
 	}
 
 	/**
-	 * Check if user is authenticated by looking for user info in the app shell.
+	 * Check that the app shell is signed in and the session belongs to this user.
 	 *
-	 * Note: The Nocturne app shell only renders the username (not the email)
-	 * in the user chip, so only the username is asserted here. The email
-	 * parameter is retained for signature compatibility with existing callers.
+	 * Note: the shell shows no user name or email, so the username is read from
+	 * the session. The email parameter is retained for signature compatibility
+	 * with existing callers.
 	 */
 	async expectAuthenticated(username: string, _email: string): Promise<void> {
 		// Wait for auth nav to load first
 		await this.waitForAuthNav();
 
-		// The username is rendered in the AppShell user chip (<aside> on
-		// desktop). Scope the assertion to the app shell so we don't match
-		// unrelated page text (matches the scoping used by the other helpers).
-		const shellLocator = this.page.locator('aside, nav');
-		await expect(shellLocator.locator(`text=${username}`).first()).toBeVisible({
-			timeout: 15000,
-		});
+		await expect(
+			this.page
+				.locator('aside, nav')
+				.getByRole('link', { name: 'Profile' })
+				.filter({ visible: true })
+		).toBeVisible({ timeout: 15000 });
+
+		const response = await this.page.request.get(
+			`${apiBaseUrl()}/auth/session`
+		);
+		expect(response.ok()).toBe(true);
+		expect((await response.json()).user.username).toBe(username);
 	}
 
 	/**
@@ -247,33 +245,15 @@ export class AuthHelper {
 	 * Wait for auth nav to load (useful for initial page loads)
 	 */
 	async waitForAuthNav(): Promise<void> {
-		// Wait for any AppShell auth control (Sign Out button when
-		// authenticated, or Login link/button when anonymous) to become
-		// visible. AppShell renders these in <aside> (desktop) or <nav>
-		// (mobile).
+		// The shell adds Profile (signed in) or Login (anonymous) once auth has
+		// loaded. Both the desktop <aside> and the mobile <nav> are in the DOM,
+		// so only the visible copy counts.
 		const shellLocator = this.page.locator('aside, nav');
-		const authControls = [
-			shellLocator.getByRole('button', { name: 'Sign Out' }),
-			shellLocator.getByRole('button', { name: 'Login' }),
-			shellLocator.getByRole('link', { name: 'Login' }),
-		];
-		await expect
-			.poll(
-				async () => {
-					for (const locator of authControls) {
-						if (
-							await locator
-								.first()
-								.isVisible()
-								.catch(() => false)
-						) {
-							return true;
-						}
-					}
-					return false;
-				},
-				{ timeout: 15000 }
-			)
-			.toBe(true);
+		await expect(
+			shellLocator
+				.getByRole('link', { name: /^(Profile|Login)$/ })
+				.filter({ visible: true })
+				.first()
+		).toBeVisible({ timeout: 15000 });
 	}
 }
