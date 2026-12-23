@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
 import { Panel } from './ui/Panel';
@@ -76,19 +76,83 @@ export function ProfilePage() {
 	const [configurations, setConfigurations] = useState<AiConfiguration[]>([]);
 	const [selectedProvider, setSelectedProvider] =
 		useState<AiProvider>('gemini');
-	const [selectedModel, setSelectedModel] = useState('');
+	const [selectedModel, setSelectedModel] = useState<string>(
+		AI_PROVIDERS.gemini.models[0].id
+	);
 	const [apiKey, setApiKey] = useState('');
 	const [showApiKey, setShowApiKey] = useState(false);
 	const [configStatus, setConfigStatus] = useState<
 		'saved' | 'saving' | 'error' | null
 	>(null);
-	const [editingConfigId, setEditingConfigId] = useState<number | null>(null);
+	// Counts form loads, so that a late answer cannot overwrite a newer one.
+	const latestLoad = useRef(0);
 
-	// Load AI configurations from API
-	useEffect(() => {
-		if (isAuthenticated) {
-			fetchConfigurations();
+	const fetchConfigurations = async (): Promise<AiConfiguration[]> => {
+		try {
+			const response = await fetch(`${env.PUBLIC_API_URL}/ai-config`, {
+				headers: {
+					'Content-Type': 'application/json',
+				},
+				credentials: 'include',
+			});
+
+			if (response.ok) {
+				const data = await response.json();
+				const rows: AiConfiguration[] = data.configurations || [];
+				setConfigurations(rows);
+				return rows;
+			}
+		} catch (_error) {
+			// Error fetching configurations - continue with empty state
 		}
+		return [];
+	};
+
+	// Show a provider in the form, filled from its saved row if there is one.
+	const showConfig = async (provider: AiProvider, saved?: AiConfiguration) => {
+		const load = ++latestLoad.current;
+		const models = AI_PROVIDERS[provider].models;
+		const model = models.find(m => m.id === saved?.modelName) ?? models[0];
+		setSelectedProvider(provider);
+		setSelectedModel(model.id);
+		// Stays empty, with Save disabled, until the right key has loaded.
+		setApiKey('');
+		if (!saved?.id) return;
+
+		try {
+			const response = await fetch(
+				`${env.PUBLIC_API_URL}/ai-config/${saved.id}/full`,
+				{
+					headers: {
+						'Content-Type': 'application/json',
+					},
+					credentials: 'include',
+				}
+			);
+			if (!response.ok) return;
+			const fullConfig = await response.json();
+			if (load === latestLoad.current) setApiKey(fullConfig.apiKey || '');
+		} catch (_error) {
+			// Error loading config - leave the key empty
+		}
+	};
+
+	// Once signed in, load the saved rows and show the active one.
+	useEffect(() => {
+		if (!isAuthenticated) return;
+		const load = latestLoad.current;
+		void fetchConfigurations().then(rows => {
+			const saved = rows.find(row => row.isActive) ?? rows[0];
+			// Not if a provider was picked, or the user signed out, meanwhile.
+			if (saved && load === latestLoad.current) {
+				void showConfig(saved.provider, saved);
+			}
+		});
+		return () => {
+			// Signed out: drop any pending load and the raw key.
+			latestLoad.current += 1;
+			setApiKey('');
+		};
 	}, [isAuthenticated]);
 
 	useEffect(() => {
@@ -100,67 +164,6 @@ export function ProfilePage() {
 	useEffect(() => {
 		setIsHydrated(true);
 	}, []);
-
-	// Load saved configuration API key into form when configurations are fetched
-	useEffect(() => {
-		// First try to find active config, then fall back to first available config
-		const configToLoad =
-			configurations.find(config => config.isActive) || configurations[0];
-		// The loader below only exists on signed-in renders; configs that arrive
-		// after a sign-out must not call it.
-		if (isAuthenticated && configToLoad && !editingConfigId) {
-			loadSavedConfigForEditing(configToLoad);
-		}
-	}, [configurations, editingConfigId]);
-
-	// Set default model when provider changes
-	useEffect(() => {
-		const models = AI_PROVIDERS[selectedProvider].models;
-		if (models.length > 0 && !selectedModel) {
-			setSelectedModel(models[0].id);
-		}
-	}, [selectedProvider, selectedModel]);
-
-	// Load API key when provider changes
-	useEffect(() => {
-		const loadApiKeyForProvider = async () => {
-			const configForProvider = configurations.find(
-				config => config.provider === selectedProvider
-			);
-
-			if (configForProvider && configForProvider.id) {
-				// Load the full config with API key
-				try {
-					const response = await fetch(
-						`${env.PUBLIC_API_URL}/ai-config/${configForProvider.id}/full`,
-						{
-							headers: {
-								'Content-Type': 'application/json',
-							},
-							credentials: 'include',
-						}
-					);
-
-					if (response.ok) {
-						const fullConfig = await response.json();
-						setApiKey(fullConfig.apiKey || '');
-						setSelectedModel(fullConfig.modelName || '');
-					} else {
-						setApiKey('');
-					}
-				} catch (_error) {
-					setApiKey('');
-				}
-			} else {
-				// No config for this provider, clear the API key
-				setApiKey('');
-			}
-		};
-
-		if (configurations.length > 0) {
-			loadApiKeyForProvider();
-		}
-	}, [selectedProvider, configurations]);
 
 	const hasUser = isAuthenticated && !!user;
 	const isAuthReady = !loading && (hasAttemptedAuth || hasUser);
@@ -203,27 +206,10 @@ export function ProfilePage() {
 		);
 	}
 
-	const fetchConfigurations = async () => {
-		try {
-			const response = await fetch(`${env.PUBLIC_API_URL}/ai-config`, {
-				headers: {
-					'Content-Type': 'application/json',
-				},
-				credentials: 'include',
-			});
-
-			if (response.ok) {
-				const data = await response.json();
-				setConfigurations(data.configurations || []);
-			}
-		} catch (_error) {
-			// Error fetching configurations - continue with empty state
-		}
-	};
-
 	const handleLogout = async () => {
 		const result = await logout();
-		if (!result.success) alert('Failed to sign out. Please try again.');
+		if (result.success) window.location.href = '/';
+		else alert('Failed to sign out. Please try again.');
 	};
 
 	const handleSave = () => {
@@ -255,7 +241,6 @@ export function ProfilePage() {
 
 			if (response.ok) {
 				setConfigStatus('saved');
-				setEditingConfigId(null);
 				await fetchConfigurations();
 				setTimeout(() => setConfigStatus(null), 3000);
 			} else {
@@ -274,38 +259,6 @@ export function ProfilePage() {
 			setConfigStatus('error');
 			setTimeout(() => setConfigStatus(null), 3000);
 		}
-	};
-
-	const loadSavedConfigForEditing = async (config: AiConfiguration) => {
-		if (!config.id) return;
-
-		try {
-			const response = await fetch(
-				`${env.PUBLIC_API_URL}/ai-config/${config.id}/full`,
-				{
-					headers: {
-						'Content-Type': 'application/json',
-					},
-					credentials: 'include',
-				}
-			);
-
-			if (response.ok) {
-				const fullConfig = await response.json();
-				setSelectedProvider(fullConfig.provider);
-				setSelectedModel(fullConfig.modelName);
-				setApiKey(fullConfig.apiKey);
-			}
-		} catch (_error) {
-			// Error loading config - keep the form empty
-		}
-	};
-
-	const handleConfigCancel = () => {
-		setSelectedProvider('gemini');
-		setSelectedModel('');
-		setApiKey('');
-		setEditingConfigId(null);
 	};
 
 	const handleCancel = () => {
@@ -454,10 +407,10 @@ export function ProfilePage() {
 						AI Configuration
 					</h3>
 
-					{/* Add/Edit Configuration */}
+					{/* Add Configuration */}
 					<Panel raised className='mb-6 p-4'>
 						<h4 className='text-base font-medium text-ivory mb-3'>
-							{editingConfigId ? 'Edit Configuration' : 'Add New Configuration'}
+							Add New Configuration
 						</h4>
 
 						<div className='grid grid-cols-1 md:grid-cols-2 gap-4 mb-4'>
@@ -470,8 +423,14 @@ export function ProfilePage() {
 									aria-label='Provider'
 									value={selectedProvider}
 									onChange={e => {
-										setSelectedProvider(e.target.value as AiProvider);
-										// API key and model will be loaded automatically by useEffect
+										const provider = e.target.value as AiProvider;
+										const rows = configurations.filter(
+											row => row.provider === provider
+										);
+										void showConfig(
+											provider,
+											rows.find(row => row.isActive) ?? rows.at(-1)
+										);
 									}}
 									className='w-full p-2 bg-ink-600 border border-line rounded-md text-ivory'
 								>
@@ -542,21 +501,8 @@ export function ProfilePage() {
 								className='bg-brass text-ink-900 hover:bg-brass-bright font-medium'
 								size='sm'
 							>
-								{configStatus === 'saving'
-									? 'Saving...'
-									: editingConfigId
-										? 'Update Configuration'
-										: 'Save Configuration'}
+								{configStatus === 'saving' ? 'Saving...' : 'Save Configuration'}
 							</Button>
-							{editingConfigId && (
-								<Button
-									onClick={handleConfigCancel}
-									variant='outline'
-									size='sm'
-								>
-									Cancel
-								</Button>
-							)}
 						</div>
 
 						{configStatus === 'saved' && (

@@ -182,6 +182,8 @@ export class AuthHelper {
 
 		await this.page.goto('/profile');
 		await this.page.getByRole('button', { name: 'Sign Out' }).click();
+		// A successful sign-out leaves Profile for the home page.
+		await expect(this.page).toHaveURL('/', { timeout: 15000 });
 
 		await expect
 			.poll(() => this.isUnauthenticatedState(), {

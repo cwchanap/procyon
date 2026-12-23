@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { setupReactDom } from '../test/reactSetup';
 import { __resetSharedAuthUserForTests } from '../lib/auth';
@@ -14,24 +14,130 @@ const USER: AuthUser = {
 	username: 'tester',
 };
 
-const SAVED = [
-	{ id: 1, provider: 'gemini', modelName: 'gemini-2.5-pro', isActive: true },
-	{ id: 2, provider: 'openai', modelName: 'gpt-4o', isActive: false },
-];
+interface Row {
+	id: number;
+	provider: string;
+	modelName: string;
+	apiKey: string;
+	isActive: boolean;
+}
+
+const row = (
+	id: number,
+	provider: string,
+	modelName: string,
+	apiKey: string,
+	isActive = false
+): Row => ({ id, provider, modelName, apiKey, isActive });
 
 type TestWindow = Window &
-	typeof globalThis & { __PROCYON_INITIAL_AUTH_USER__?: AuthUser | null };
+	typeof globalThis & {
+		__PROCYON_INITIAL_AUTH_USER__?: AuthUser | null;
+		happyDOM: {
+			setURL: (url: string) => void;
+			settings: { navigation: { disableMainFrameNavigation: boolean } };
+		};
+	};
+
+const testWindow = () => window as unknown as TestWindow;
 
 let originalFetch: typeof globalThis.fetch;
 let originalAlert: typeof globalThis.alert;
 let alerts: string[];
-let posts: Array<{ url: string; body: unknown }>;
+let rows: Row[];
+let requests: string[];
+let posts: unknown[];
+let held: Map<string, Promise<void>>;
 let logoutStatus: number;
+
+/** Keep responses to `request` waiting until the returned function is called. */
+function hold(request: string): () => void {
+	let release = () => {};
+	held.set(request, new Promise(resolve => (release = resolve)));
+	return release;
+}
+
+/** Behaves like the API: one row per provider and model, saved row active. */
+function respond(path: string, init?: RequestInit): Response {
+	if (path === '/auth/logout') {
+		return new Response('{}', { status: logoutStatus });
+	}
+	if (path === '/ai-config' && init?.method === 'POST') {
+		const body = JSON.parse(String(init.body)) as Omit<Row, 'id'>;
+		posts.push(body);
+		let saved = rows.find(
+			r => r.provider === body.provider && r.modelName === body.modelName
+		);
+		if (!saved) {
+			saved = { ...body, id: rows.length + 1 };
+			rows.push(saved);
+		}
+		for (const r of rows) r.isActive = false;
+		Object.assign(saved, body);
+		return Response.json({});
+	}
+	const full = rows.find(r => path === `/ai-config/${r.id}/full`);
+	if (full) return Response.json(full);
+	if (path === '/ai-config') {
+		return Response.json({
+			configurations: rows.map(r => ({ ...r, apiKey: '***' })),
+		});
+	}
+	return Response.json({ ratings: [] });
+}
+
+/**
+ * react-dom loads before the test DOM exists, so it ignores typing events on
+ * text inputs: call the input's change handler itself.
+ */
+function type(input: HTMLInputElement, value: string) {
+	const [, props] = Object.entries(input).find(([key]) =>
+		key.startsWith('__reactProps')
+	)!;
+	const { onChange } = props as React.InputHTMLAttributes<HTMLInputElement>;
+	act(() => {
+		onChange!({ target: { value } } as React.ChangeEvent<HTMLInputElement>);
+	});
+}
+
+/** Let every response that is not held reach the component. */
+const settle = () =>
+	act(async () => {
+		await new Promise(resolve => setTimeout(resolve, 10));
+	});
+
+function renderProfile() {
+	const view = render(<ProfilePage />);
+	const select = (name: string) =>
+		view.getByLabelText(name) as HTMLSelectElement;
+	const keyInput = () =>
+		view.getByPlaceholderText('Enter your API key') as HTMLInputElement;
+	const saveButton = () =>
+		view.getByRole('button', {
+			name: 'Save Configuration',
+		}) as HTMLButtonElement;
+
+	return {
+		...view,
+		saveButton,
+		form: () => ({
+			provider: select('Provider').value,
+			model: select('Model').value,
+			apiKey: keyInput().value,
+		}),
+		pick: (name: 'Provider' | 'Model', value: string) =>
+			fireEvent.change(select(name), { target: { value } }),
+		typeKey: (value: string) => type(keyInput(), value),
+		save: () => fireEvent.click(saveButton()),
+	};
+}
 
 describe('ProfilePage', () => {
 	beforeEach(() => {
 		__resetSharedAuthUserForTests();
-		(window as unknown as TestWindow).__PROCYON_INITIAL_AUTH_USER__ = USER;
+		testWindow().__PROCYON_INITIAL_AUTH_USER__ = USER;
+		testWindow().happyDOM.settings.navigation.disableMainFrameNavigation = true;
+		testWindow().happyDOM.setURL('http://localhost:3500/profile');
 		originalFetch = globalThis.fetch;
 		originalAlert = globalThis.alert;
 		Object.defineProperty(globalThis, 'localStorage', {
@@ -39,95 +145,217 @@ describe('ProfilePage', () => {
 			value: window.localStorage,
 		});
 		alerts = [];
+		rows = [
+			row(1, 'gemini', 'gemini-2.5-pro', 'gemini-key', true),
+			row(2, 'openai', 'gpt-4o', 'openai-key'),
+		];
+		requests = [];
 		posts = [];
+		held = new Map();
 		logoutStatus = 200;
 		globalThis.alert = (message?: unknown) => {
 			alerts.push(String(message));
 		};
-		globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-			const url = String(input);
-			if (init?.method === 'POST') {
-				posts.push({
-					url,
-					body: init.body ? JSON.parse(String(init.body)) : null,
-				});
-				const status = url.endsWith('/auth/logout') ? logoutStatus : 200;
-				return Promise.resolve(new Response('{}', { status }));
-			}
-			const full = SAVED.find(c => url.endsWith(`/ai-config/${c.id}/full`));
-			if (full) {
-				return Promise.resolve(
-					Response.json({ ...full, apiKey: `${full.provider}-key` })
-				);
-			}
-			if (url.endsWith('/ai-config')) {
-				return Promise.resolve(
-					Response.json({
-						configurations: SAVED.map(c => ({ ...c, hasApiKey: true })),
-					})
-				);
-			}
-			return Promise.resolve(Response.json({ ratings: [] }));
+		globalThis.fetch = (async (
+			input: RequestInfo | URL,
+			init?: RequestInit
+		) => {
+			const path = String(input).replace(/^.*\/api/, '');
+			const request = `${init?.method ?? 'GET'} ${path}`;
+			requests.push(request);
+			await held.get(request);
+			return respond(path, init);
 		}) as typeof fetch;
 	});
 
 	afterEach(() => {
 		globalThis.fetch = originalFetch;
 		globalThis.alert = originalAlert;
-		delete (window as unknown as TestWindow).__PROCYON_INITIAL_AUTH_USER__;
+		delete testWindow().__PROCYON_INITIAL_AUTH_USER__;
 		delete (globalThis as Record<string, unknown>).localStorage;
 		__resetSharedAuthUserForTests();
 	});
 
-	test('signs out from an icon button', async () => {
-		const { getByRole, findByRole } = render(<ProfilePage />);
+	test('signs out from an icon button and goes home', async () => {
+		const { getByRole } = renderProfile();
 		const signOut = getByRole('button', { name: 'Sign Out' });
 		expect(signOut.getAttribute('title')).toBe('Sign Out');
 
 		fireEvent.click(signOut);
 
-		expect(await findByRole('heading', { name: 'Access Denied' })).toBeTruthy();
-		expect(posts.map(p => p.url.replace(/^.*\/api/, ''))).toEqual([
-			'/auth/logout',
-		]);
+		await waitFor(() => expect(window.location.pathname).toBe('/'));
+		expect(requests).toContain('POST /auth/logout');
 		expect(alerts).toEqual([]);
 	});
 
 	test('stays signed in and says so when sign out fails', async () => {
 		logoutStatus = 500;
-		const { getByRole } = render(<ProfilePage />);
+		const { getByRole } = renderProfile();
 
 		fireEvent.click(getByRole('button', { name: 'Sign Out' }));
 
 		await waitFor(() =>
 			expect(alerts).toEqual(['Failed to sign out. Please try again.'])
 		);
+		expect(window.location.pathname).toBe('/profile');
 		expect(getByRole('button', { name: 'Sign Out' })).toBeTruthy();
 	});
 
+	test('loads no key when the list arrives after sign out', async () => {
+		const releaseList = hold('GET /ai-config');
+		const { getByRole } = renderProfile();
+
+		fireEvent.click(getByRole('button', { name: 'Sign Out' }));
+		await waitFor(() => expect(window.location.pathname).toBe('/'));
+		releaseList();
+		await settle();
+
+		expect(requests.filter(r => r.endsWith('/full'))).toEqual([]);
+	});
+
 	test('switches the active provider to another one with a saved key', async () => {
-		const { getByLabelText, getByPlaceholderText, getByRole } = render(
-			<ProfilePage />
-		);
-		const apiKey = () =>
-			getByPlaceholderText('Enter your API key') as HTMLInputElement;
-		await waitFor(() => expect(apiKey().value).toBe('gemini-key'));
+		const view = renderProfile();
+		await waitFor(() => expect(view.form().apiKey).toBe('gemini-key'));
 
-		fireEvent.change(getByLabelText('Provider'), {
-			target: { value: 'openai' },
+		view.pick('Provider', 'openai');
+		await waitFor(() => expect(view.form().apiKey).toBe('openai-key'));
+		view.save();
+		await settle();
+
+		expect(posts).toEqual([
+			{
+				provider: 'openai',
+				modelName: 'gpt-4o',
+				apiKey: 'openai-key',
+				isActive: true,
+			},
+		]);
+	});
+
+	test('saves the model shown for a provider with no saved key', async () => {
+		const view = renderProfile();
+		await waitFor(() => expect(view.form().apiKey).toBe('gemini-key'));
+
+		view.pick('Provider', 'openrouter');
+		await settle();
+		expect(view.form()).toEqual({
+			provider: 'openrouter',
+			model: 'gpt-4o-mini',
+			apiKey: '',
 		});
-		await waitFor(() => expect(apiKey().value).toBe('openai-key'));
-		fireEvent.click(getByRole('button', { name: 'Save Configuration' }));
+		view.typeKey('router-key');
+		view.save();
+		await settle();
 
-		await waitFor(() =>
-			expect(posts.map(p => p.body)).toEqual([
-				{
-					provider: 'openai',
-					modelName: 'gpt-4o',
-					apiKey: 'openai-key',
-					isActive: true,
-				},
-			])
-		);
+		expect(posts).toEqual([
+			{
+				provider: 'openrouter',
+				modelName: 'gpt-4o-mini',
+				apiKey: 'router-key',
+				isActive: true,
+			},
+		]);
+	});
+
+	test("shows a provider's last row, then its active one, also after a reload", async () => {
+		rows = [
+			row(1, 'gemini', 'gemini-2.5-pro', 'gemini-key', true),
+			row(2, 'openai', 'gpt-4o', 'key-4o'),
+			row(3, 'openai', 'gpt-4-turbo', 'key-turbo'),
+		];
+		const view = renderProfile();
+		await waitFor(() => expect(view.form().apiKey).toBe('gemini-key'));
+
+		view.pick('Provider', 'openai');
+		await settle();
+		expect(view.form()).toEqual({
+			provider: 'openai',
+			model: 'gpt-4-turbo',
+			apiKey: 'key-turbo',
+		});
+
+		view.pick('Model', 'gpt-4o');
+		view.typeKey('key-4o-new');
+		view.save();
+		await settle();
+		const saved = {
+			provider: 'openai',
+			model: 'gpt-4o',
+			apiKey: 'key-4o-new',
+		};
+		expect(view.form()).toEqual(saved);
+
+		view.pick('Provider', 'gemini');
+		await settle();
+		view.pick('Provider', 'openai');
+		await settle();
+		expect(view.form()).toEqual(saved);
+
+		view.unmount();
+		const reloaded = renderProfile();
+		await settle();
+		expect(reloaded.form()).toEqual(saved);
+	});
+
+	test("cannot save until the picked provider's key has loaded", async () => {
+		const view = renderProfile();
+		await waitFor(() => expect(view.form().apiKey).toBe('gemini-key'));
+		const releaseKey = hold('GET /ai-config/2/full');
+
+		view.pick('Provider', 'openai');
+		await settle();
+		expect(view.form().apiKey).toBe('');
+		expect(view.saveButton().disabled).toBe(true);
+
+		releaseKey();
+		await settle();
+		expect(view.form().apiKey).toBe('openai-key');
+		expect(view.saveButton().disabled).toBe(false);
+	});
+
+	test('ignores a key that arrives after another provider was picked', async () => {
+		const view = renderProfile();
+		await waitFor(() => expect(view.form().apiKey).toBe('gemini-key'));
+		const releaseKey = hold('GET /ai-config/2/full');
+
+		view.pick('Provider', 'openai');
+		view.pick('Provider', 'openrouter');
+		releaseKey();
+		await settle();
+
+		expect(view.form()).toEqual({
+			provider: 'openrouter',
+			model: 'gpt-4o-mini',
+			apiKey: '',
+		});
+	});
+
+	test('keeps the provider picked while a save is still in flight', async () => {
+		const view = renderProfile();
+		await waitFor(() => expect(view.form().apiKey).toBe('gemini-key'));
+		const releaseSave = hold('POST /ai-config');
+
+		view.save();
+		view.pick('Provider', 'openai');
+		await settle();
+		releaseSave();
+		await settle();
+
+		expect(view.form()).toEqual({
+			provider: 'openai',
+			model: 'gpt-4o',
+			apiKey: 'openai-key',
+		});
+	});
+
+	test('keeps the provider picked before the saved list arrived', async () => {
+		const releaseList = hold('GET /ai-config');
+		const view = renderProfile();
+
+		view.pick('Provider', 'openrouter');
+		releaseList();
+		await settle();
+
+		expect(view.form().provider).toBe('openrouter');
 	});
 });
