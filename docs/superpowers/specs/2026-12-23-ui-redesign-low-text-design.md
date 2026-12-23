@@ -1,14 +1,14 @@
 # UI redesign: less text, board first
 
-**Status:** Proposed; awaiting approval. No code written.
+**Status:** Accepted by Hapadona on 2026-12-23 with two changes: split into several PRs, and keep settings out of play.
 **Date:** 2026-12-23
-**Scope:** `apps/web` only, delivered as one PR.
+**Scope:** `apps/web` only, delivered as five PRs (see Delivery).
 
 ## Intent
 
 Redesign the layout and UX in the current "Nocturne" theme and cut text density. Today a page shows 80 to 150 words before anyone plays: the opponent is described two or three times, instructions sit permanently beside the board, and the board itself starts below the fold.
 
-**Rule for the whole redesign:** the board is the page. If a picture, icon or position can say it, the words go. What a player needs once goes behind the "?" button.
+**Rule for the whole redesign:** the board is the page. If a picture, icon or position can say it, the words go. During play, nothing on screen is a setting. Everything that is not the game itself sits behind one menu button.
 
 ## Goals
 
@@ -36,8 +36,8 @@ Redesign the layout and UX in the current "Nocturne" theme and cut text density.
 
 ### App frame
 
-- **Desktop:** a slim icon-and-label rail: Play, Puzzles, History, Profile, with the theme toggle at the bottom. Guests see Login in place of History and Profile.
-- **Phone:** the same items as bottom tabs. Game pages hide the tabs and use the back arrow instead.
+- **Desktop:** outside game pages, a slim icon-and-label rail: Play, Puzzles, History, Profile, with the theme toggle at the bottom. Guests see Login in place of History and Profile.
+- **Phone:** the same items as bottom tabs. Game pages have neither and use the back arrow instead.
 - Sign out moves to Profile. AI configuration leaves the rail and the phone header.
 
 ### Home
@@ -48,12 +48,14 @@ Redesign the layout and UX in the current "Nocturne" theme and cut text density.
 
 One shared shell with four parts:
 
-1. **Top bar:** back, game badge, name, then icon buttons. Before Start, games with tutorials show a Play / Learn switch. In play: new game, help, and "more" for debug and export, which appears only when it has something in it. Aeroplane has sound, event log, new game and help on every screen size.
+1. **Corners.** Before Start, a top bar shows back, game badge, name, and a Play / Learn switch for games with tutorials. Once play starts the bar goes away and only two buttons remain: back on the left, and one menu button on the right.
 2. **Opponent strip** above the board: who you play, strength, thinking state, and pieces in hand for shogi. Captured pieces are not shown, as today. If the AI fails, the error and Retry appear here.
 3. **Board:** sized to the space left over, never by a fixed square size.
 4. **"You" strip** below the board: "Your move" or "Check", and your pieces in hand for shogi.
 
 Your side is always at the bottom. Chess already turns the board; xiangqi, shogi and jungle get the same display-only turn when you play the second side.
+
+**Clean play.** The rail and tabs never show on game pages, before or during play. The menu holds everything else: new game, how to play, and, where they apply, event log and sound (Aeroplane), export and debug (AI model games). Setup choices are never visible or editable during play.
 
 **Setup card.** Sits on the dimmed board; on phones it is a sheet at the bottom.
 
@@ -73,17 +75,17 @@ Your side is always at the bottom. Chess already turns the board; xiangqi, shogi
 
 **Game over.** The card shows the result and Play again, and can be closed to look at the final position. Play again returns to the setup card with your last choices. Aeroplane's card also holds today's star rewards panel, trimmed to icons and numbers. Rating changes stay on the History page.
 
-**Help.** "?" opens a short panel per game with the rules text that is on the page today, shortened. Sky Tycoon's tile rules live here.
+**Help.** "How to play" in the menu opens a short panel per game with the rules text that is on the page today, shortened. Sky Tycoon's tile rules live here.
 
 **Learn.** Lesson chips above the board and one line below it. The generic instructions and quoted tips are removed.
 
 **Shogi.** Hands move into the two strips, so the separate hand boxes go away.
 
-**Aeroplane.** Beside the board on desktop, and above and below it on phones: four standings rows (planes home, coins), the die with one prompt, and on desktop the last few events as icons.
+**Aeroplane.** Beside the board on desktop, and above and below it on phones: four standings rows (planes home, coins) and the die with one prompt.
 
 - The die is the roll button. When you must choose, up to four small plane tiles appear beside it. They are today's move buttons restyled, with the same preview, confirm and keyboard behaviour. The board drawing itself stays non-interactive.
 - Shield and "skips next roll" show as icons on the standings rows, because they affect decisions.
-- The full event log opens from the top bar and holds the chatter lines and Skip animations. Big moments still flash briefly over the board.
+- The event log opens from the menu and holds the chatter lines and Skip animations. Big moments still flash briefly over the board.
 
 Hangars move to the board's corners so they stop covering the track.
 
@@ -99,7 +101,7 @@ Hangars move to the board's corners so they stop covering the track.
 - Players pick the AI provider and model on Profile, not on game pages. Choosing a provider with a saved key and pressing Save makes it active, as Profile does today.
 - Xiangqi, shogi and jungle can no longer be started without a signed-in account and an AI key. Today they start and then stall on the AI's first turn.
 - Those three boards turn around when you play the second side.
-- Debug and export move into "more", shown under the same conditions as today.
+- New game, sound, event log, debug and export move into the menu, shown under the same conditions as today.
 
 Everything else is layout and wording.
 
@@ -113,19 +115,29 @@ Fewer visible words must not mean fewer words for screen readers. Every icon but
 - One shared setup card and a small set of choice tiles serve all five games.
 - Game state stays in the existing game components and hooks. The shell only displays.
 - Boards take their size from their container, so one change covers every screen size.
-- Components that lose their last user are deleted in the same PR. There is no old-layout switch.
+- Components that lose their last user are deleted in the PR that removes that user. There is no old-layout switch; between PRs, games not yet moved keep their old page inside the new frame.
 
 ## Delivery and checks
 
-One draft PR, built in this order so each step can be reviewed by commit: app frame and home, shared shell with chess, the other three strategy games, Aeroplane, then the remaining pages.
+Five draft PRs, in order. Each one works and can ship on its own.
 
-- Update unit and end-to-end tests that pin old wording or the old side panel. Tests of rules, AI, persistence and history must keep checking the same things; the strategy-game tests gain a mocked sign-in and key where Start now needs them.
-- Add end-to-end checks that each board fits fully at 390px and 1440px, and that no page scrolls sideways.
-- Play each game by hand on desktop and phone sizes, in dark and light themes, as a guest and signed in, and attach screenshots to the PR.
+| PR | Contents |
+| --- | --- |
+| 1. Frame and home | Slim rail, phone tabs, home cards, sign out and AI setup on Profile only |
+| 2. Game shell and chess | Shared shell, setup card, menu, result card, learn mode, boards that fit; chess moved over |
+| 3. Xiangqi, Shogi, Jungle | Moved to the shell, boards that turn, key check before Start, shogi hands in strips |
+| 4. Aeroplane | Moved to the shell, standings, tappable die and plane tiles, corner hangars |
+| 5. Other pages | Puzzles and solver, History, Profile layout, Login |
+
+Every PR:
+
+- Updates unit and end-to-end tests that pin old wording or the old side panel. Tests of rules, AI, persistence and history must keep checking the same things; the strategy-game tests gain a mocked sign-in and key where Start now needs them.
+- Adds end-to-end checks that its boards fit fully at 390px and 1440px, and that its pages do not scroll sideways.
+- Is tried by hand on desktop and phone sizes, in dark and light themes, as a guest and signed in, with screenshots in the PR.
 
 ## Main risk
 
-It is a wide PR: about five game components, the frame and four pages, plus many tests that match on text. Keeping game logic untouched and splitting by commit keeps it reviewable.
+Many tests match on on-screen text, so each PR touches more test code than its size suggests. Keeping game logic untouched keeps the reviews simple. Until PR 4 lands, games look mixed: some new, some old.
 
 ## Left to the builder
 
