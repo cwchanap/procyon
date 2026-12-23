@@ -1,47 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import GameCard from './GameCard';
-import ChessBoardPreview from './ChessBoardPreview';
-import AeroplaneBoardPreview from './aeroplane/AeroplaneBoardPreview';
-import { GAME_ROUTES } from '../lib/game-id';
+import GameCard, { type GameCardProps } from './GameCard';
 
-const games = [
+// Phones: Chess across, then two by two. Desktop: two wide cards over three.
+const GAMES: GameCardProps[] = [
 	{
-		title: 'Standard Chess',
-		description: 'Classic chess with game mode and interactive tutorials.',
-		gameId: 'chess' as const,
-		href: GAME_ROUTES.chess,
-		preview: <ChessBoardPreview variant='chess' />,
+		gameId: 'chess',
+		name: 'Chess',
+		wide: true,
+		className: 'col-span-2 lg:col-span-3',
 	},
-	{
-		title: 'Chinese Chess',
-		description: 'Traditional Xiangqi with unique pieces and board layout.',
-		gameId: 'xiangqi' as const,
-		href: GAME_ROUTES.xiangqi,
-		preview: <ChessBoardPreview variant='xiangqi' />,
-	},
-	{
-		title: 'Japanese Chess (Shogi)',
-		description:
-			'Traditional Japanese chess with unique piece movement and drops.',
-		gameId: 'shogi' as const,
-		href: GAME_ROUTES.shogi,
-		preview: <ChessBoardPreview variant='shogi' />,
-	},
-	{
-		title: 'Jungle Chess (鬥獸棋)',
-		description:
-			'Animal-themed strategy game with unique terrain and piece hierarchy.',
-		gameId: 'jungle' as const,
-		href: GAME_ROUTES.jungle,
-		preview: <ChessBoardPreview variant='jungle' />,
-	},
-	{
-		title: 'Aeroplane Chess',
-		description: 'A race-around-the-board game of luck, timing, and takeoffs.',
-		gameId: 'aeroplane' as const,
-		href: GAME_ROUTES.aeroplane,
-		preview: <AeroplaneBoardPreview />,
-	},
+	{ gameId: 'aeroplane', name: 'Aeroplane', className: 'lg:col-span-3' },
+	{ gameId: 'xiangqi', name: 'Xiangqi', className: 'lg:col-span-2' },
+	{ gameId: 'shogi', name: 'Shogi', className: 'lg:col-span-2' },
+	{ gameId: 'jungle', name: 'Jungle', className: 'lg:col-span-2' },
 ];
 
 const ChessGameSelector: React.FC = () => {
@@ -52,29 +23,21 @@ const ChessGameSelector: React.FC = () => {
 	}, []);
 
 	return (
+		// The phone height leaves out the shell's top bar (4rem) and tabs (5rem).
 		<div
 			data-testid='game-cards'
 			data-hydrated={isHydrated ? 'true' : 'false'}
-			className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-7xl mx-auto'
+			className='mx-auto flex min-h-[calc(100dvh-9rem)] w-full max-w-[1320px] flex-col px-4 py-2 lg:min-h-dvh lg:gap-6.5 lg:px-11 lg:pt-9 lg:pb-10'
 		>
-			{games.map((game, index) => (
-				<div
-					key={index}
-					className='animate-fade-in-up'
-					style={{
-						animationDelay: `${index * 0.1}s`,
-						animationFillMode: 'both',
-					}}
-				>
-					<GameCard
-						title={game.title}
-						description={game.description}
-						gameId={game.gameId}
-						href={game.href}
-						preview={game.preview}
-					/>
-				</div>
-			))}
+			{/* On phones the heading sits in the shell's top bar, beside the crown. */}
+			<h1 className='font-display text-[28px] font-semibold leading-none text-ivory max-lg:fixed max-lg:top-0 max-lg:left-17 max-lg:z-50 max-lg:flex max-lg:h-16 max-lg:items-center lg:text-[42px] lg:leading-[1.1]'>
+				Pick a board
+			</h1>
+			<div className='grid flex-1 grid-cols-2 grid-rows-[repeat(3,minmax(9.5rem,1fr))] gap-3 lg:grid-cols-6 lg:grid-rows-[minmax(15rem,1.15fr)_minmax(13rem,1fr)] lg:gap-5'>
+				{GAMES.map(game => (
+					<GameCard key={game.gameId} {...game} />
+				))}
+			</div>
 		</div>
 	);
 };
