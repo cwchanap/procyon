@@ -354,7 +354,7 @@ async function driveUntil(
 		if (lastObserveError !== undefined)
 			lines.push(`Last observation error: ${String(lastObserveError)}`);
 		lines.push('', error instanceof Error ? error.message : String(error));
-		throw new Error(lines.join('\n'));
+		throw new Error(lines.join('\n'), { cause: error });
 	}
 }
 
@@ -1224,18 +1224,18 @@ test.describe('Aeroplane Chess critical journey', () => {
 	test('does not render provider configuration on desktop or mobile Aeroplane', async ({
 		page,
 	}) => {
+		const providerControls = page.getByRole('combobox', {
+			name: /provider|model/i,
+		});
 		await gotoAeroplane(page, fixtureFrom(CLASSIC_CONFIG, 41800));
-		await expect(page.getByRole('heading', { name: 'AI Config' })).toHaveCount(
-			0
-		);
-		await expect(page.getByLabel('AI Provider')).toHaveCount(0);
+		await expect(providerControls).toHaveCount(0);
 
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.reload();
 		await expect(
-			page.getByRole('button', { name: 'Toggle AI config' })
-		).toHaveCount(0);
-		await expect(page.getByLabel('AI Provider')).toHaveCount(0);
+			page.getByRole('heading', { name: 'Aeroplane Chess', exact: true })
+		).toBeVisible({ timeout: 15000 });
+		await expect(providerControls).toHaveCount(0);
 	});
 });
 

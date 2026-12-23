@@ -41,7 +41,7 @@ test.describe('AppShell nav gating', () => {
 		await expect(aside.getByRole('link', { name: 'Login' })).toBeVisible();
 	});
 
-	test('shows History/Profile and Sign Out for authenticated users', async ({
+	test('shows History/Profile, with Sign Out on Profile, for authenticated users', async ({
 		page,
 	}) => {
 		const authHelper = new AuthHelper(page);
@@ -52,7 +52,13 @@ test.describe('AppShell nav gating', () => {
 		const aside = shellAside(page);
 		await expect(aside.getByRole('link', { name: 'History' })).toBeVisible();
 		await expect(aside.getByRole('link', { name: 'Profile' })).toBeVisible();
-		await expect(aside.getByRole('button', { name: 'Sign Out' })).toBeVisible();
+		await expect(aside.getByRole('link', { name: 'Login' })).toBeHidden();
+		await expect(aside.getByRole('button', { name: 'Sign Out' })).toHaveCount(
+			0
+		);
+
+		await aside.getByRole('link', { name: 'Profile' }).click();
+		await expect(page.getByRole('button', { name: 'Sign Out' })).toBeVisible();
 
 		await authHelper.logout();
 	});

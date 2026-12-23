@@ -18,13 +18,12 @@ const waitForLoginFormReady = async (page: Page) => {
 		.waitFor({ state: 'visible', timeout: 15000 });
 };
 
+const gameCard = (page: Page, name: string) =>
+	page.getByTestId('game-cards').getByRole('link', { name, exact: true });
+
 const waitForHomepageGameCardsReady = async (page: Page) => {
-	await expect(
-		page.getByRole('link', { name: /Play Standard Chess/i })
-	).toBeVisible({ timeout: 15000 });
-	await expect(
-		page.getByRole('link', { name: /Play Chinese Chess/i })
-	).toBeVisible({ timeout: 15000 });
+	await expect(gameCard(page, 'Chess')).toBeVisible({ timeout: 15000 });
+	await expect(gameCard(page, 'Xiangqi')).toBeVisible({ timeout: 15000 });
 	await page
 		.locator('[data-testid="game-cards"][data-hydrated="true"]')
 		.waitFor({ state: 'visible', timeout: 15000 });
@@ -59,17 +58,6 @@ const waitForPuzzleListReady = async (page: Page) => {
 	});
 };
 
-const waitForConfiguredAIProviders = async (page: Page) => {
-	// SidebarAIConfig rail empty-state copy (no emoji warning prefix).
-	const noProvidersMessage = page.getByText('No AI providers configured');
-	const providerSelect = page.getByLabel('AI Provider');
-
-	await expect(providerSelect).toBeVisible({ timeout: 15000 });
-	await expect(noProvidersMessage).not.toBeVisible({ timeout: 15000 });
-
-	return providerSelect;
-};
-
 const waitForShogiReady = async (page: Page) => {
 	await page.waitForFunction(() => {
 		const global = window as unknown as {
@@ -77,10 +65,45 @@ const waitForShogiReady = async (page: Page) => {
 		};
 		return !!global.__PROCYON_DEBUG_SHOGI_STATE__;
 	});
-	// Provider/model live in AppShell's SidebarAIConfig rail (all game pages).
-	await expect(page.getByRole('heading', { name: 'AI Config' })).toBeVisible({
-		timeout: 15000,
-	});
+};
+
+/**
+ * Profile loads the active config into its form in the background, so wait for
+ * those requests before changing the form.
+ */
+const openProfile = async (page: Page) => {
+	await page.goto('/profile', { waitUntil: 'networkidle' });
+	await waitForProfileReady(page);
+};
+
+const saveAIConfiguration = async (page: Page) => {
+	await page.getByRole('button', { name: 'Save Configuration' }).click();
+	await expect(
+		page.getByText('✓ Configuration saved successfully')
+	).toBeVisible();
+};
+
+/** Start a Shogi game with the AI moving first, and return its move request. */
+const startShogiAndCaptureRequest = async (
+	page: Page,
+	providerUrl: string,
+	playingAgainst: RegExp
+) => {
+	await page.goto('/shogi');
+	await waitForShogiReady(page);
+	await expect(page.getByText(playingAgainst)).toBeVisible({ timeout: 15000 });
+
+	const aiPlayerSelect = page.locator('#shogi-ai-side');
+	await expect(aiPlayerSelect).toHaveValue('gote');
+	await aiPlayerSelect.selectOption('sente');
+
+	// Only the request matters here, so the provider answers with an error.
+	await page.route(providerUrl, route =>
+		route.fulfill({ status: 500, body: '' })
+	);
+	const request = page.waitForRequest(providerUrl);
+	await page.getByRole('button', { name: '▶️ Start' }).click();
+	return request;
 };
 
 test.describe('Critical user journeys', () => {
@@ -90,7 +113,7 @@ test.describe('Critical user journeys', () => {
 		await page.goto('/');
 		await waitForHomepageGameCardsReady(page);
 		await expect(
-			page.getByRole('heading', { name: 'Procyon Chess' })
+			page.getByRole('heading', { name: 'Pick a board' })
 		).toBeVisible();
 
 		await page.getByRole('link', { name: 'Puzzles' }).first().click();
@@ -100,16 +123,16 @@ test.describe('Critical user journeys', () => {
 		).toBeVisible();
 
 		const routes = [
-			{ linkName: /Play Standard Chess/, path: '/chess' },
-			{ linkName: /Play Chinese Chess/, path: '/xiangqi' },
-			{ linkName: /Play Japanese Chess \(Shogi\)/, path: '/shogi' },
-			{ linkName: /Play Jungle Chess \(鬥獸棋\)/, path: '/jungle' },
+			{ linkName: 'Chess', path: '/chess' },
+			{ linkName: 'Xiangqi', path: '/xiangqi' },
+			{ linkName: 'Shogi', path: '/shogi' },
+			{ linkName: 'Jungle', path: '/jungle' },
 		];
 
 		for (const route of routes) {
 			await page.goto('/');
 			await waitForHomepageGameCardsReady(page);
-			await page.getByRole('link', { name: route.linkName }).click();
+			await gameCard(page, route.linkName).click();
 			await expect(page).toHaveURL(route.path, { timeout: 15000 });
 			await expect(page.getByRole('button', { name: '▶️ Start' })).toBeVisible({
 				timeout: 15000,
@@ -118,7 +141,7 @@ test.describe('Critical user journeys', () => {
 
 		await page.goto('/');
 		await waitForHomepageGameCardsReady(page);
-		await page.getByRole('link', { name: /Play Aeroplane Chess/i }).click();
+		await gameCard(page, 'Aeroplane').click();
 		await expect(page).toHaveURL('/aeroplane', { timeout: 15000 });
 		await expect(
 			page.getByRole('heading', { name: 'Aeroplane Chess', exact: true })
@@ -216,34 +239,49 @@ test.describe('Critical user journeys', () => {
 		await authHelper.register(testUser);
 		await authHelper.expectAuthenticated(testUser.username, testUser.email);
 
-		await page.goto('/profile');
-		await waitForProfileReady(page);
+		await openProfile(page);
+		await page
+			.getByPlaceholder('Enter your API key')
+			.fill('gemini-test-key-12345');
+		await saveAIConfiguration(page);
 
+		// Reload so no load of the Gemini config is still in flight.
+		await openProfile(page);
+		await expect(page.getByPlaceholder('Enter your API key')).toHaveValue(
+			'gemini-test-key-12345'
+		);
 		await page.getByLabel('Provider').selectOption({ label: 'OpenAI' });
 		await waitForModelOption(page, 'GPT-4o');
 		await page.getByLabel('Model').selectOption({ label: 'GPT-4o' });
 		await page
 			.getByPlaceholder('Enter your API key')
 			.fill('openai-test-key-12345');
-		await page.getByRole('button', { name: 'Save Configuration' }).click();
-		await expect(
-			page.getByText('✓ Configuration saved successfully')
-		).toBeVisible();
+		await saveAIConfiguration(page);
 
-		await page.goto('/shogi');
-		await waitForShogiReady(page);
-		await expect(page.getByText('AI Provider')).toBeVisible();
-		// Side select lives on the game panel; provider lives on the rail.
-		const aiPlayerSelect = page.locator('#shogi-ai-side');
-		const providerSelect = await waitForConfiguredAIProviders(page);
-		await aiPlayerSelect
-			.locator('option', { hasText: 'AI plays Gote (後手)' })
-			.first()
-			.waitFor({
-				state: 'attached',
-				timeout: 15000,
-			});
-		await expect(aiPlayerSelect).toHaveValue('gote');
-		await expect(providerSelect).toHaveValue('openai');
+		const openAiRequest = await startShogiAndCaptureRequest(
+			page,
+			'https://api.openai.com/v1/chat/completions',
+			/Playing against openai \(gpt-4o\)/
+		);
+		expect(openAiRequest.headers().authorization).toBe(
+			'Bearer openai-test-key-12345'
+		);
+		expect(openAiRequest.postDataJSON().model).toBe('gpt-4o');
+
+		// Switch the active provider back with its saved key.
+		await openProfile(page);
+		await expect(page.getByLabel('Provider')).toHaveValue('openai');
+		await page.getByLabel('Provider').selectOption({ label: 'Google Gemini' });
+		await expect(page.getByPlaceholder('Enter your API key')).toHaveValue(
+			'gemini-test-key-12345'
+		);
+		await saveAIConfiguration(page);
+
+		const geminiRequest = await startShogiAndCaptureRequest(
+			page,
+			'https://generativelanguage.googleapis.com/**',
+			/Playing against gemini /
+		);
+		expect(geminiRequest.url()).toContain('key=gemini-test-key-12345');
 	});
 });

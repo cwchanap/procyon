@@ -168,7 +168,7 @@ test.describe('Stockfish production asset delivery', () => {
 
 		await page.goto('/');
 		await expect(
-			page.getByRole('heading', { name: 'Procyon Chess' })
+			page.getByRole('heading', { name: 'Pick a board' })
 		).toBeVisible();
 
 		const bestMoveLine = await page.evaluate(
