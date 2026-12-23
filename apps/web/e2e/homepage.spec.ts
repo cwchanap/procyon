@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 const GAMES = [
 	{ name: 'Chess', path: '/chess' },
@@ -27,6 +27,37 @@ test.describe('Homepage', () => {
 			await expect(links.nth(index)).toHaveAccessibleName(game.name);
 			await expect(links.nth(index)).toHaveAttribute('href', game.path);
 		}
+	});
+
+	test('should show the desktop rail before the app shell loads, in the same place', async ({
+		browser,
+		page,
+	}) => {
+		const railBoxes = async (target: Page) => {
+			const nav = target.getByRole('navigation', { name: 'Main navigation' });
+			await expect(nav).toBeVisible({ timeout: 15000 });
+			await expect(nav.getByRole('link', { name: 'Puzzles' })).toHaveAttribute(
+				'aria-current',
+				'page'
+			);
+			const links = [
+				target.getByRole('link', { name: 'Procyon home' }),
+				nav.getByRole('link', { name: 'Play' }),
+				nav.getByRole('link', { name: 'Puzzles' }),
+			];
+			return Promise.all(links.map(link => link.boundingBox()));
+		};
+
+		// Without scripts only the server-rendered page is there.
+		const context = await browser.newContext({ javaScriptEnabled: false });
+		const serverOnly = await context.newPage();
+		await serverOnly.goto('/puzzles');
+		const before = await railBoxes(serverOnly);
+		await context.close();
+
+		await page.goto('/puzzles');
+		await page.locator('html.procyon-auth-hydrated').waitFor();
+		expect(await railBoxes(page)).toEqual(before);
 	});
 
 	for (const viewport of [
