@@ -3,6 +3,7 @@ import { Button } from './ui/Button';
 import { Input } from './ui/Input';
 import { Panel } from './ui/Panel';
 import { PageHeader } from './PageHeader';
+import { Icon } from './ui/Icon';
 import { useAuth } from '../lib/auth';
 import { env } from '../lib/env';
 import { RatingsSection } from './RatingsSection';
@@ -63,7 +64,7 @@ interface AiConfiguration {
 }
 
 export function ProfilePage() {
-	const { user, isAuthenticated, loading } = useAuth();
+	const { user, isAuthenticated, loading, logout } = useAuth();
 	const [isHydrated, setIsHydrated] = useState(false);
 	const [hasAttemptedAuth, setHasAttemptedAuth] = useState(false);
 
@@ -105,7 +106,9 @@ export function ProfilePage() {
 		// First try to find active config, then fall back to first available config
 		const configToLoad =
 			configurations.find(config => config.isActive) || configurations[0];
-		if (configToLoad && !editingConfigId) {
+		// The loader below only exists on signed-in renders; configs that arrive
+		// after a sign-out must not call it.
+		if (isAuthenticated && configToLoad && !editingConfigId) {
 			loadSavedConfigForEditing(configToLoad);
 		}
 	}, [configurations, editingConfigId]);
@@ -218,6 +221,11 @@ export function ProfilePage() {
 		}
 	};
 
+	const handleLogout = async () => {
+		const result = await logout();
+		if (!result.success) alert('Failed to sign out. Please try again.');
+	};
+
 	const handleSave = () => {
 		// TODO: Implement profile update API call
 		setIsEditing(false);
@@ -326,7 +334,19 @@ export function ProfilePage() {
 			data-authenticated={hasUser ? 'true' : 'false'}
 		>
 			<div className='mx-auto max-w-4xl px-6 py-12'>
-				<PageHeader eyebrow='Account' title='Profile' />
+				<div className='mb-10 flex items-center justify-between gap-4'>
+					<PageHeader eyebrow='Account' title='Profile' className='mb-0' />
+					<Button
+						variant='ghost'
+						size='icon'
+						onClick={handleLogout}
+						aria-label='Sign Out'
+						title='Sign Out'
+						className='size-11 shrink-0 rounded-lg border border-line'
+					>
+						<Icon name='signOut' />
+					</Button>
+				</div>
 
 				{/* Profile Info Panel */}
 				<Panel className='p-8 mb-6'>

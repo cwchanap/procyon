@@ -210,7 +210,7 @@ async function runHydrate(): Promise<void> {
 		// succeeded, it already wrote hydrated=true; this write is a
 		// no-op on that field but still supplies availableProviders
 		// (which setProvider's success path doesn't populate, leaving
-		// the sidebar with an empty provider list).
+		// consumers with an empty provider list).
 		//
 		// The first disjunct (providerGen !== setProviderGeneration)
 		// catches a setProvider that started DURING the fetch (bumped
@@ -270,8 +270,8 @@ async function runHydrate(): Promise<void> {
 				// the fallback couldn't reach the backend, so setProvider's
 				// fresher list is the best we have. If the hydrate succeeded
 				// (fromFallback=false) it reflects the current backend state:
-				// use its list even when empty, otherwise the sidebar keeps
-				// offering providers whose keys no longer exist. If hydrate
+				// use its list even when empty, otherwise consumers keep
+				// seeing providers whose keys no longer exist. If hydrate
 				// got a non-empty list (even on a partial fallback where the
 				// list fetch succeeded but the active full load failed), use
 				// it — those providers are real.
@@ -365,11 +365,9 @@ export async function setProvider(
 		// prior provider's model. If `full.model` is empty (e.g. a legacy
 		// backend row with no model) the previous fallback
 		// (`configSlice.config.model`) would carry the *old* provider's model
-		// into the new provider's config — the model dropdown then shows the
-		// new provider's first model (SidebarAIConfig falls back to
-		// `models[0]` when `config.model` isn't in the new provider's list)
-		// while the AI service still receives the stale model, which can fail
-		// against the new provider's endpoint. AI_PROVIDERS guarantees a
+		// into the new provider's config, and the AI service would receive a
+		// model that can fail against the new provider's endpoint.
+		// AI_PROVIDERS guarantees a
 		// `models[0]`/`defaultModel` for every provider.
 		const providerInfo = AI_PROVIDERS[provider];
 		const fallbackModel = providerInfo.models[0] || providerInfo.defaultModel;
@@ -394,10 +392,10 @@ export async function setProvider(
 			enabled: true,
 		};
 		// Derive availableProviders from the fetched configurations list
-		// (the same data loadAIConfigWithProviders uses) so the sidebar
-		// shows every configured provider — not just the selected one. If
+		// (the same data loadAIConfigWithProviders uses) so consumers
+		// see every configured provider — not just the selected one. If
 		// the concurrent hydrate's list fetch fails (its catch path doesn't
-		// populate availableProviders), the sidebar would otherwise hide
+		// populate availableProviders), consumers would otherwise lose
 		// the user's other keyed providers until a later successful hydrate.
 		// If hydrate later succeeds, it overwrites with its own list.
 		const configuredProviders = [

@@ -6,40 +6,7 @@ import {
 	toggleTheme,
 } from '../lib/theme';
 import { cn } from '../lib/utils';
-
-const SunIcon = () => (
-	<svg
-		className='w-4 h-4'
-		fill='none'
-		stroke='currentColor'
-		viewBox='0 0 24 24'
-		strokeWidth={2}
-		aria-hidden='true'
-	>
-		<circle cx='12' cy='12' r='4' />
-		<path
-			strokeLinecap='round'
-			d='M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41'
-		/>
-	</svg>
-);
-
-const MoonIcon = () => (
-	<svg
-		className='w-4 h-4'
-		fill='none'
-		stroke='currentColor'
-		viewBox='0 0 24 24'
-		strokeWidth={2}
-		aria-hidden='true'
-	>
-		<path
-			strokeLinecap='round'
-			strokeLinejoin='round'
-			d='M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'
-		/>
-	</svg>
-);
+import { Icon } from './ui/Icon';
 
 const ThemeToggle: React.FC = () => {
 	// Subscribe to the shared theme store so the desktop rail and mobile
@@ -72,11 +39,12 @@ const ThemeToggle: React.FC = () => {
 			aria-label={`Switch to ${nextLabel} mode`}
 			title={`Switch to ${nextLabel} mode`}
 			className={cn(
-				'inline-flex h-9 w-9 items-center justify-center rounded-md border border-line',
-				'text-ivory-dim transition-colors hover:bg-ink-600 hover:text-ivory'
+				'inline-flex size-11 items-center justify-center rounded-lg',
+				'text-ivory-dim transition-colors hover:bg-ink-600 hover:text-ivory',
+				'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brass'
 			)}
 		>
-			{theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+			<Icon name={theme === 'dark' ? 'sun' : 'moon'} />
 		</button>
 	);
 };

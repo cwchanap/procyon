@@ -232,7 +232,7 @@ describe('AI Storage', () => {
 		test('should mark fromFallback=true when /ai-config/:id/full fails after list succeeds', async () => {
 			// List fetch succeeds with an active keyed config, but the
 			// subsequent /full fetch fails. The fall-through must surface
-			// fromFallback=true so the sidebar shows a retry/error state
+			// fromFallback=true so the game page shows a retry/error state
 			// instead of treating a stale localStorage cache as a clean load.
 			let callCount = 0;
 			// @ts-expect-error -- test-only: replace global fetch with mock
@@ -321,11 +321,9 @@ describe('AI Storage', () => {
 			// User has keyed configs for openai and chutes but none is
 			// active. Without auto-fetch the fall-through normalizes the
 			// provider to availableProviders[0] ('openai') with apiKey='',
-			// and the sidebar select — which binds to config.provider and
-			// only fires onChange on a selection change — already displays
-			// 'openai' as the first option, so re-clicking it does nothing
-			// and setProvider never loads the key. The load must fetch /full
-			// for the first available provider and return enabled=true with
+			// and game pages cannot switch provider to load the key. The
+			// load must fetch /full for the first available provider and
+			// return enabled=true with the real apiKey.
 			// the real apiKey.
 			let callCount = 0;
 			// @ts-expect-error -- test-only: replace global fetch with mock
@@ -377,10 +375,11 @@ describe('AI Storage', () => {
 
 		test('should fall through to normalize when no active config, multiple keyed providers, and candidate /full fails', async () => {
 			// Multiple keyed providers, none active, and the auto-fetch for
+			// Multiple keyed providers, none active, and the auto-fetch for
 			// the first provider's /full fails. The fall-through must set
-			// fullLoadFailed so fromFallback=true surfaces (sidebar shows
-			// the retry state, not broken selects), and the provider is
-			// normalized to the first available with apiKey=''.
+			// fullLoadFailed so fromFallback=true surfaces the retry state,
+			// and the provider is normalized to the first available with
+			// apiKey=''.
 			let callCount = 0;
 			// @ts-expect-error -- test-only: replace global fetch with mock
 			globalThis.fetch = mock(async (url: string) => {
@@ -420,10 +419,10 @@ describe('AI Storage', () => {
 		});
 
 		test('should auto-fetch full config for the sole keyed provider when no active config exists', async () => {
-			// Exactly one keyed provider, none active. Without auto-fetch the
-			// sidebar renders the sole option as already selected, so
-			// re-clicking it never fires onChange and setProvider never
-			// loads the key. The load must fetch /full for that sole
+			// Exactly one keyed provider, none active. Game pages cannot
+			// switch provider, so without auto-fetch the key would never
+			// load. The load must fetch /full for that sole provider and
+			// return enabled=true with the real apiKey.
 			// provider and return enabled=true with the real apiKey.
 			let callCount = 0;
 			// @ts-expect-error -- test-only: replace global fetch with mock
@@ -582,10 +581,9 @@ describe('AI Storage', () => {
 
 		test('should not normalize when availableProviders is empty', async () => {
 			// List fetch fails (catch path) and localStorage has a stale
+			// List fetch fails (catch path) and localStorage has a stale
 			// provider. With no available providers, normalization is a
-			// no-op — the config keeps its provider so the sidebar shows
-			// the full provider list (resolveProviderOptions returns
-			// ALL_PROVIDER_OPTIONS when availableProviders is empty).
+			// no-op — the config keeps its provider.
 			localStorageStore['procyon_ai_config'] = JSON.stringify({
 				provider: 'openrouter',
 				apiKey: '',
