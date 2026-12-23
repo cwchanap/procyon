@@ -1,5 +1,6 @@
 ---
 import AppNavBar from '../components/AppNavBar.tsx';
+import { NavRail, PUBLIC_NAV } from '../components/NavRail.tsx';
 import '../styles/global.css';
 
 export interface Props {
@@ -42,6 +43,7 @@ const themeBootstrap = `(function(){try{var k='procyon-theme';var s=localStorage
           set:html={initialAuthScript}
         />
         <div id='procyon-server-auth-nav' data-auth-state='anonymous'>
+          <NavRail items={PUBLIC_NAV} path={Astro.url.pathname} />
           <nav class='fixed top-0 left-0 right-0 z-40 bg-ink-900 lg:hidden'>
             <div class='flex h-16 items-center justify-between px-4'>
               <a

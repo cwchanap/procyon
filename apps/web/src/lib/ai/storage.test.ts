@@ -324,7 +324,6 @@ describe('AI Storage', () => {
 			// and game pages cannot switch provider to load the key. The
 			// load must fetch /full for the first available provider and
 			// return enabled=true with the real apiKey.
-			// the real apiKey.
 			let callCount = 0;
 			// @ts-expect-error -- test-only: replace global fetch with mock
 			globalThis.fetch = mock(async (url: string) => {
@@ -375,7 +374,6 @@ describe('AI Storage', () => {
 
 		test('should fall through to normalize when no active config, multiple keyed providers, and candidate /full fails', async () => {
 			// Multiple keyed providers, none active, and the auto-fetch for
-			// Multiple keyed providers, none active, and the auto-fetch for
 			// the first provider's /full fails. The fall-through must set
 			// fullLoadFailed so fromFallback=true surfaces the retry state,
 			// and the provider is normalized to the first available with
@@ -423,7 +421,6 @@ describe('AI Storage', () => {
 			// switch provider, so without auto-fetch the key would never
 			// load. The load must fetch /full for that sole provider and
 			// return enabled=true with the real apiKey.
-			// provider and return enabled=true with the real apiKey.
 			let callCount = 0;
 			// @ts-expect-error -- test-only: replace global fetch with mock
 			globalThis.fetch = mock(async (url: string) => {
@@ -580,7 +577,6 @@ describe('AI Storage', () => {
 		});
 
 		test('should not normalize when availableProviders is empty', async () => {
-			// List fetch fails (catch path) and localStorage has a stale
 			// List fetch fails (catch path) and localStorage has a stale
 			// provider. With no available providers, normalization is a
 			// no-op — the config keeps its provider.

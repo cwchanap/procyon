@@ -21,12 +21,8 @@ export interface AIConfigSlice {
 	/**
 	 * True while a `rehydrate()` fetch is in flight. `rehydrate()` only
 	 * resets the module-level `hydrated` flag, not `configSlice.hydrated`
-	 * (which stays true from the prior hydrate), so without this flag the
-	 * model/provider selects stay enabled during a rehydrate — and since
-	 * `setModel()` doesn't bump `setProviderGeneration`, the race guard in
-	 * `runHydrate` never fires for model-only changes, letting the
-	 * resolving rehydrate overwrite the user's model pick with the backend
-	 * value.
+	 * (which stays true from the prior hydrate), so game pages read this
+	 * flag to disable their Retry button meanwhile.
 	 */
 	isRehydrating: boolean;
 }
@@ -144,22 +140,16 @@ export async function rehydrate(): Promise<void> {
 	if (inFlight) await inFlight;
 	if (genBeforeAwait !== hydrateGeneration) return;
 	hydrated = false;
-	// Mark the slice as rehydrating so consumers can disable edits while
+	// Mark the slice as rehydrating so consumers can disable Retry while
 	// the fetch is in flight. configSlice.hydrated stays true from the
-	// prior hydrate (rehydrate only resets the module-level flag above),
-	// so without isRehydrating the model select stays enabled and a
-	// setModel() call — which doesn't bump setProviderGeneration — would
-	// be silently overwritten when runHydrate resolves and applies the
-	// backend snapshot.
+	// prior hydrate (rehydrate only resets the module-level flag above).
 	setConfigSlice({ ...configSlice, isRehydrating: true });
 	// Capture the generation so this request's finally cleanup only
 	// runs if no reset/logout (which bumps hydrateGeneration) has
 	// occurred since. Without this, a reset followed by a new
 	// rehydrate() leaves the old promise's finally clearing the new
-	// request's inFlight and isRehydrating — re-enabling provider/model
-	// controls while the newer fetch is still pending, so a subsequent
-	// setModel() (which doesn't bump setProviderGeneration) can be
-	// overwritten when the newer runHydrate resolves.
+	// request's inFlight and isRehydrating — re-enabling Retry while the
+	// newer fetch is still pending.
 	const gen = hydrateGeneration;
 	inFlight = runHydrate().finally(() => {
 		// A reset/logout bumped the generation while this fetch was
