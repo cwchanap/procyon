@@ -982,7 +982,7 @@ describe('ai-config-store hydration (mocked fetch)', () => {
 
 	// [P2] When setProvider succeeds before the initial hydrate completes,
 	// the hydrate response must still populate availableProviders —
-	// otherwise the sidebar shows the empty-state message despite the
+	// otherwise consumers see no providers despite the
 	// user having a valid API key.
 	test('runHydrate populates availableProviders when setProvider won the race', async () => {
 		let resolveHydrateList: (v: unknown) => void = () => {};
@@ -1030,8 +1030,8 @@ describe('ai-config-store hydration (mocked fetch)', () => {
 		const hydratePromise = hydrate();
 
 		// setProvider succeeds — writes openai config + hydrated=true,
-		// and adds 'openai' to availableProviders so the sidebar doesn't
-		// show an empty-state message if the concurrent hydrate fails.
+		// and adds 'openai' to availableProviders so consumers don't see
+		// an empty list if the concurrent hydrate fails.
 		await setProvider('openai');
 		expect(getConfigSlice().config.provider).toBe('openai');
 		expect(getConfigSlice().hydrated).toBe(true);
@@ -1066,7 +1066,7 @@ describe('ai-config-store hydration (mocked fetch)', () => {
 	// provider list — e.g. the user revoked/deleted all API keys between
 	// the two list fetches — the hydrate must NOT preserve setProvider's
 	// stale list. A successful hydrate reflects the current backend state;
-	// preserving the old list would leave the sidebar offering providers
+	// preserving the old list would leave consumers seeing providers
 	// whose keys no longer exist. Only fallback responses (which couldn't
 	// reach the backend) should preserve the existing list.
 	test('runHydrate does not preserve stale providers for a successful empty hydrate', async () => {
@@ -1143,7 +1143,7 @@ describe('ai-config-store hydration (mocked fetch)', () => {
 	// throws (catch path), the catch path doesn't populate
 	// availableProviders. Without setProvider adding the selected
 	// provider to the list, availableProviders would stay [] permanently
-	// and the sidebar would show "No AI providers configured" despite
+	// and consumers would see no configured providers despite
 	// the user having a valid key for the selected provider.
 	test('setProvider preserves availableProviders when concurrent hydrate fails', async () => {
 		let resolveHydrateList: (v: unknown) => void = () => {};
@@ -1213,8 +1213,8 @@ describe('ai-config-store hydration (mocked fetch)', () => {
 	// [P2] setProvider fetches the complete /ai-config list, so it should
 	// derive availableProviders from that list — not just store the single
 	// selected provider. When the concurrent hydrate's fetch fails (catch
-	// path doesn't populate availableProviders), the sidebar would otherwise
-	// hide the user's other configured providers until a later successful
+	// path doesn't populate availableProviders), consumers would otherwise
+	// lose the user's other configured providers until a later successful
 	// hydrate.
 	test('setProvider preserves all configured providers when concurrent hydrate fails', async () => {
 		let resolveHydrateList: (v: unknown) => void = () => {};

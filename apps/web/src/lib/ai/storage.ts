@@ -7,10 +7,9 @@ const AI_CONFIG_KEY = 'procyon_ai_config';
 /**
  * Timeout for AI config fetches (/ai-config list and /ai-config/:id/full).
  * Prevents `setProvider` and `hydrate` from hanging indefinitely on a stalled
- * connection — without this, a hung fetch leaves `isProviderSwitching` stuck
- * true in SidebarAIConfig (both selects permanently disabled) because the
- * `await onProviderChange(...)` never resolves and the `finally` never runs.
- * The resulting AbortError throws and is caught by the callers' catch blocks.
+ * connection — without this, a hung fetch never settles and the game pages
+ * stay gated on it. The resulting AbortError throws and is caught by the
+ * callers' catch blocks.
  */
 const AI_CONFIG_FETCH_TIMEOUT_MS = 10_000;
 
@@ -165,7 +164,7 @@ export async function loadAIConfigWithProviders(): Promise<AIConfigLoadResult> {
 		// True when the list fetch succeeded but the subsequent
 		// `/ai-config/:id/full` call for the active keyed config failed. The
 		// fall-through below then serves localStorage/defaults, but callers
-		// (e.g. hydrate) must still see `fromFallback: true` so the sidebar
+		// (e.g. hydrate) must still see `fromFallback: true` so the game page
 		// surfaces a retry/error state instead of treating a stale or
 		// disabled-key cache as a clean load.
 		let fullLoadFailed = false;
@@ -195,18 +194,12 @@ export async function loadAIConfigWithProviders(): Promise<AIConfigLoadResult> {
 		// No active+keyed config returned a /full load. Before falling
 		// through to the sanitized localStorage/defaults (which always
 		// carry apiKey=''), attempt to load /full for the provider we're
-		// about to surface. The sidebar select binds to `config.provider`
-		// and only fires `onChange` on an actual selection change — so if
-		// we return a provider that's already displayed as the first
-		// option (multi-provider case) or matches a cached selection
-		// (localStorage provider still keyed), re-clicking it does nothing
-		// and `setProvider` never loads the key, leaving AI unavailable
-		// until the user switches to another provider and back. Skip when
-		// the active branch already ran (activeConfig?.hasApiKey): it
-		// either returned (we wouldn't reach here) or failed and set
-		// fullLoadFailed, in which case the fall-through surfaces
-		// fromFallback=true and the sidebar shows the retry state (not
-		// the selects), so the re-click problem doesn't apply.
+		// about to surface. Game pages cannot switch provider, so returning a
+		// keyless config here would leave AI unavailable although a key is
+		// saved. Skip when the active branch already ran
+		// (activeConfig?.hasApiKey): it either returned (we wouldn't reach
+		// here) or failed and set fullLoadFailed, in which case the
+		// fall-through surfaces fromFallback=true and the retry state.
 		if (!activeConfig?.hasApiKey && availableProviders.length > 0) {
 			// Prefer the cached provider if it's still keyed; otherwise
 			// default to the first available provider (matches
@@ -277,21 +270,12 @@ export async function loadAIConfigWithProviders(): Promise<AIConfigLoadResult> {
  * fall-through returns a config whose `provider` may be a stale localStorage
  * cache value or `defaultAIConfig.provider` ('gemini') — neither of which is
  * guaranteed to be in `availableProviders` (the keyed providers from the
- * list fetch). The sidebar filters its provider select to `availableProviders`,
- * so a `config.provider` absent from that list binds the select to a value
- * with no matching option: the browser visually shows the first option but
- * the store keeps the stale provider, and re-selecting the visually-shown
- * option doesn't fire `onChange` (DOM selection doesn't change), so
- * `setProvider` never loads the API key — AI is unavailable until the user
- * switches to a different provider and back.
+ * list fetch), so a game could name a provider the user has no key for.
  *
  * Normalize the provider to the first available one and reset the model to
  * that provider's default (the stale model belongs to the old provider). The
- * API key is cleared since it belonged to the old provider; the user must
- * select the provider in the sidebar to trigger `setProvider`, which loads
- * the correct key. No-op when `availableProviders` is empty (the sidebar
- * then shows the full provider list) or when the provider is already
- * available.
+ * API key is cleared since it belonged to the old provider. No-op when
+ * `availableProviders` is empty or when the provider is already available.
  */
 function normalizeProviderToAvailable(
 	result: AIConfigLoadResult,

@@ -42,15 +42,14 @@ const themeBootstrap = `(function(){try{var k='procyon-theme';var s=localStorage
           set:html={initialAuthScript}
         />
         <div id='procyon-server-auth-nav' data-auth-state='anonymous'>
-          <nav class='fixed top-0 left-0 right-0 z-40 border-b border-line bg-ink-800'>
-            <div class='mx-auto flex h-16 max-w-6xl items-center justify-between px-4'>
-              <a href='/' class='flex items-center gap-3'>
-                <span class='flex h-8 w-8 items-center justify-center rounded-full bg-brass text-ink-900 text-lg'>
-                  ♔
-                </span>
-                <span class='font-display text-lg font-semibold tracking-wide text-ivory'>
-                  PROCYON
-                </span>
+          <nav class='fixed top-0 left-0 right-0 z-40 bg-ink-900 lg:hidden'>
+            <div class='flex h-16 items-center justify-between px-4'>
+              <a
+                href='/'
+                aria-label='Procyon home'
+                class='flex h-10 w-10 items-center justify-center rounded-full bg-brass text-[22px] leading-none text-ink-900'
+              >
+                ♔
               </a>
               <a
                 href='/login'
@@ -67,7 +66,7 @@ const themeBootstrap = `(function(){try{var k='procyon-theme';var s=localStorage
         </div>
       </>
     )}
-    <main class={showNav ? 'lg:pl-60 pt-16 pb-20 lg:pt-0 lg:pb-0' : ''}>
+    <main class={showNav ? 'lg:pl-21 pt-16 pb-20 lg:pt-0 lg:pb-0' : ''}>
       <slot />
     </main>
   </body>
@@ -164,21 +163,6 @@ const themeBootstrap = `(function(){try{var k='procyon-theme';var s=localStorage
 
   html.procyon-auth-hydrated #procyon-client-auth-nav {
     display: contents;
-  }
-
-  @keyframes fade-in-up {
-    from {
-      opacity: 0;
-      transform: translateY(30px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  .animate-fade-in-up {
-    animation: fade-in-up 0.6s ease-out;
   }
 
   body {
