@@ -186,6 +186,7 @@ describe('ProfilePage', () => {
 		await waitFor(() => expect(window.location.pathname).toBe('/'));
 		expect(requests).toContain('POST /auth/logout');
 		expect(alerts).toEqual([]);
+		expect(document.body.textContent).not.toContain('Access Denied');
 	});
 
 	test('stays signed in and says so when sign out fails', async () => {

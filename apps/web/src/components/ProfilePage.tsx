@@ -66,6 +66,7 @@ interface AiConfiguration {
 export function ProfilePage() {
 	const { user, isAuthenticated, loading, logout } = useAuth();
 	const [isHydrated, setIsHydrated] = useState(false);
+	const [isSigningOut, setIsSigningOut] = useState(false);
 	const [hasAttemptedAuth, setHasAttemptedAuth] = useState(false);
 
 	const [isEditing, setIsEditing] = useState(false);
@@ -182,6 +183,9 @@ export function ProfilePage() {
 		);
 	}
 
+	// Signed out here and on the way home: don't flash "Access Denied".
+	if (!hasUser && isSigningOut) return null;
+
 	if (!hasUser) {
 		return (
 			<div
@@ -207,9 +211,14 @@ export function ProfilePage() {
 	}
 
 	const handleLogout = async () => {
+		setIsSigningOut(true);
 		const result = await logout();
-		if (result.success) window.location.href = '/';
-		else alert('Failed to sign out. Please try again.');
+		if (result.success) {
+			window.location.replace('/');
+			return;
+		}
+		setIsSigningOut(false);
+		alert('Failed to sign out. Please try again.');
 	};
 
 	const handleSave = () => {
