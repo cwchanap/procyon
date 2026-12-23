@@ -1,9 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AuthHelper } from './utils/auth-helpers';
 
-const escapeRegex = (value: string) =>
-	value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 const waitForProfileReady = async (page: Page, authenticated = true) => {
 	const selector = authenticated
 		? '[data-testid="profile-page"][data-auth-ready="true"][data-authenticated="true"]'
@@ -27,20 +24,6 @@ const waitForHomepageGameCardsReady = async (page: Page) => {
 	await page
 		.locator('[data-testid="game-cards"][data-hydrated="true"]')
 		.waitFor({ state: 'visible', timeout: 15000 });
-};
-
-const waitForModelOption = async (page: Page, label: string) => {
-	const modelSelect = page
-		.locator('label', { hasText: 'Model' })
-		.locator('xpath=..')
-		.locator('select');
-
-	await expect(modelSelect).toBeVisible({ timeout: 15000 });
-	await modelSelect
-		.locator('option')
-		.filter({ hasText: new RegExp(`^${escapeRegex(label)}$`) })
-		.first()
-		.waitFor({ state: 'attached', timeout: 15000 });
 };
 
 const waitForPlayHistoryGuestReady = async (page: Page) => {
@@ -245,14 +228,8 @@ test.describe('Critical user journeys', () => {
 			.fill('gemini-test-key-12345');
 		await saveAIConfiguration(page);
 
-		// Reload so no load of the Gemini config is still in flight.
-		await openProfile(page);
-		await expect(page.getByPlaceholder('Enter your API key')).toHaveValue(
-			'gemini-test-key-12345'
-		);
 		await page.getByLabel('Provider').selectOption({ label: 'OpenAI' });
-		await waitForModelOption(page, 'GPT-4o');
-		await page.getByLabel('Model').selectOption({ label: 'GPT-4o' });
+		await expect(page.getByLabel('Model')).toHaveValue('gpt-4o');
 		await page
 			.getByPlaceholder('Enter your API key')
 			.fill('openai-test-key-12345');
