@@ -50,6 +50,7 @@ let posts: unknown[];
 let held: Map<string, Promise<void>>;
 let logoutStatus: number;
 let sessionUser: AuthUser;
+let listStatus: number;
 
 /** Keep responses to `request` waiting until the returned function is called. */
 function hold(request: string): () => void {
@@ -81,6 +82,7 @@ function respond(path: string, init?: RequestInit): Response {
 	const full = rows.find(r => path === `/ai-config/${r.id}/full`);
 	if (full) return Response.json(full);
 	if (path === '/ai-config') {
+		if (listStatus !== 200) return new Response('{}', { status: listStatus });
 		return Response.json({
 			configurations: rows.map(r => ({ ...r, apiKey: '***' })),
 		});
@@ -121,6 +123,7 @@ function renderProfile() {
 
 	return {
 		...view,
+		keyInput,
 		saveButton,
 		form: () => ({
 			provider: select('Provider').value,
@@ -156,6 +159,7 @@ describe('ProfilePage', () => {
 		held = new Map();
 		logoutStatus = 200;
 		sessionUser = USER;
+		listStatus = 200;
 		globalThis.alert = (message?: unknown) => {
 			alerts.push(String(message));
 		};
@@ -166,8 +170,10 @@ describe('ProfilePage', () => {
 			const path = String(input).replace(/^.*\/api/, '');
 			const request = `${init?.method ?? 'GET'} ${path}`;
 			requests.push(request);
+			// Answered as of now, even if the answer arrives later.
+			const response = respond(path, init);
 			await held.get(request);
-			return respond(path, init);
+			return response;
 		}) as typeof fetch;
 	});
 
@@ -190,6 +196,17 @@ describe('ProfilePage', () => {
 		expect(requests).toContain('POST /auth/logout');
 		expect(alerts).toEqual([]);
 		expect(document.body.textContent).not.toContain('Access Denied');
+	});
+
+	test('sends one sign-out request for a double click', async () => {
+		const { getByRole } = renderProfile();
+		const signOut = getByRole('button', { name: 'Sign Out' });
+
+		fireEvent.click(signOut);
+		fireEvent.click(signOut);
+
+		await waitFor(() => expect(window.location.pathname).toBe('/'));
+		expect(requests.filter(r => r === 'POST /auth/logout')).toHaveLength(1);
 	});
 
 	test('stays signed in and says so when sign out fails', async () => {
@@ -366,6 +383,76 @@ describe('ProfilePage', () => {
 			model: 'gpt-4o',
 			apiKey: 'openai-key',
 		});
+	});
+
+	test('keeps a key typed while the saved one is still loading', async () => {
+		const view = renderProfile();
+		await waitFor(() => expect(view.form().apiKey).toBe('gemini-key'));
+		const releaseKey = hold('GET /ai-config/2/full');
+
+		view.pick('Provider', 'openai');
+		view.typeKey('typed-key');
+		releaseKey();
+		await settle();
+
+		expect(view.form().apiKey).toBe('typed-key');
+	});
+
+	test('ignores the saved list of an account that is no longer signed in', async () => {
+		const view = renderProfile();
+		await waitFor(() => expect(view.form().apiKey).toBe('gemini-key'));
+
+		// The refresh after this save answers with the first account's rows.
+		const releaseOldList = hold('GET /ai-config');
+		view.save();
+		await settle();
+		held.clear();
+		sessionUser = { ...USER, id: 'other-user', username: 'other' };
+		rows = [row(3, 'openai', 'gpt-4o', 'other-key', true)];
+		await act(async () => void (await recheckSession()));
+		await waitFor(() => expect(view.form().apiKey).toBe('other-key'));
+		releaseOldList();
+		await settle();
+
+		view.pick('Provider', 'gemini');
+		await settle();
+		view.pick('Provider', 'openai');
+		await settle();
+		expect(view.form().apiKey).toBe('other-key');
+		expect(requests).not.toContain('GET /ai-config/2/full');
+	});
+
+	test('starts the form over for another account', async () => {
+		rows = [row(1, 'openai', 'gpt-4-turbo', 'openai-key', true)];
+		const view = renderProfile();
+		await waitFor(() => expect(view.form().apiKey).toBe('openai-key'));
+		fireEvent.click(view.getByRole('button', { name: '👁️' }));
+		expect(view.keyInput().type).toBe('text');
+
+		sessionUser = { ...USER, id: 'other-user', username: 'other' };
+		rows = [];
+		await act(async () => void (await recheckSession()));
+		await settle();
+
+		expect(view.form()).toEqual({
+			provider: 'gemini',
+			model: 'gemini-2.0-flash',
+			apiKey: '',
+		});
+		expect(view.keyInput().type).toBe('password');
+	});
+
+	test('offers Retry instead of an empty form when the list fails to load', async () => {
+		listStatus = 500;
+		const view = renderProfile();
+		const retry = await view.findByRole('button', { name: 'Retry' });
+		expect(view.queryByLabelText('Provider')).toBeNull();
+
+		listStatus = 200;
+		fireEvent.click(retry);
+
+		await waitFor(() => expect(view.form().apiKey).toBe('gemini-key'));
+		expect(view.queryByRole('button', { name: 'Retry' })).toBeNull();
 	});
 
 	test('locks the form until the saved list arrived', async () => {

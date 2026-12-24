@@ -77,7 +77,10 @@ export function ProfilePage() {
 	const [configurations, setConfigurations] = useState<AiConfiguration[]>([]);
 	// The form waits for the saved rows, or it could not show a picked
 	// provider's saved key.
-	const [configsLoaded, setConfigsLoaded] = useState(false);
+	const [configsStatus, setConfigsStatus] = useState<
+		'loading' | 'ready' | 'error'
+	>('loading');
+	const [loadAttempt, setLoadAttempt] = useState(0);
 	const [selectedProvider, setSelectedProvider] =
 		useState<AiProvider>('gemini');
 	const [selectedModel, setSelectedModel] = useState<string>(
@@ -88,10 +91,14 @@ export function ProfilePage() {
 	const [configStatus, setConfigStatus] = useState<
 		'saved' | 'saving' | 'error' | null
 	>(null);
-	// Counts form loads, so that a late answer cannot overwrite a newer one.
-	const latestLoad = useRef(0);
+	// Counts key changes, so that a late key cannot overwrite a newer one.
+	const latestKey = useRef(0);
+	// Whose settings the form holds, so that a save that finishes after an
+	// account change leaves the new account's form alone.
+	const formOwner = useRef<string | undefined>(undefined);
 
-	const fetchConfigurations = async (): Promise<AiConfiguration[]> => {
+	/** The saved rows, or null if they could not be loaded. */
+	const fetchConfigurations = async (): Promise<AiConfiguration[] | null> => {
 		try {
 			const response = await fetch(`${env.PUBLIC_API_URL}/ai-config`, {
 				headers: {
@@ -100,21 +107,17 @@ export function ProfilePage() {
 				credentials: 'include',
 			});
 
-			if (response.ok) {
-				const data = await response.json();
-				const rows: AiConfiguration[] = data.configurations || [];
-				setConfigurations(rows);
-				return rows;
-			}
+			if (!response.ok) return null;
+			const data = await response.json();
+			return data.configurations || [];
 		} catch (_error) {
-			// Error fetching configurations - continue with empty state
+			return null;
 		}
-		return [];
 	};
 
 	// Show a provider in the form, filled from its saved row if there is one.
 	const showConfig = async (provider: AiProvider, saved?: AiConfiguration) => {
-		const load = ++latestLoad.current;
+		const load = ++latestKey.current;
 		const models = AI_PROVIDERS[provider].models;
 		const model = models.find(m => m.id === saved?.modelName) ?? models[0];
 		setSelectedProvider(provider);
@@ -135,7 +138,7 @@ export function ProfilePage() {
 			);
 			if (!response.ok) return;
 			const fullConfig = await response.json();
-			if (load === latestLoad.current) setApiKey(fullConfig.apiKey || '');
+			if (load === latestKey.current) setApiKey(fullConfig.apiKey || '');
 		} catch (_error) {
 			// Error loading config - leave the key empty
 		}
@@ -146,22 +149,34 @@ export function ProfilePage() {
 	const userId = isAuthenticated ? user?.id : undefined;
 	useEffect(() => {
 		if (!userId) return;
-		const load = latestLoad.current;
+		formOwner.current = userId;
+		let current = true;
 		void fetchConfigurations().then(rows => {
 			// Not if the user signed out or changed meanwhile.
-			if (load !== latestLoad.current) return;
-			setConfigsLoaded(true);
+			if (!current) return;
+			if (!rows) {
+				setConfigsStatus('error');
+				return;
+			}
+			setConfigurations(rows);
+			setConfigsStatus('ready');
 			const saved = rows.find(row => row.isActive) ?? rows[0];
 			if (saved) void showConfig(saved.provider, saved);
 		});
 		return () => {
-			// Drop any pending load, the saved rows and the raw key.
-			latestLoad.current += 1;
-			setApiKey('');
+			// Drop any pending load and put the form back to how it started.
+			current = false;
+			formOwner.current = undefined;
+			latestKey.current += 1;
 			setConfigurations([]);
-			setConfigsLoaded(false);
+			setConfigsStatus('loading');
+			setSelectedProvider('gemini');
+			setSelectedModel(AI_PROVIDERS.gemini.models[0].id);
+			setApiKey('');
+			setShowApiKey(false);
+			setConfigStatus(null);
 		};
-	}, [userId]);
+	}, [userId, loadAttempt]);
 
 	useEffect(() => {
 		if (!loading) {
@@ -255,9 +270,13 @@ export function ProfilePage() {
 				}),
 			});
 
+			if (formOwner.current !== userId) return;
+
 			if (response.ok) {
 				setConfigStatus('saved');
-				await fetchConfigurations();
+				const rows = await fetchConfigurations();
+				if (formOwner.current !== userId) return;
+				if (rows) setConfigurations(rows);
 				setTimeout(() => setConfigStatus(null), 3000);
 			} else {
 				await response.text();
@@ -272,6 +291,7 @@ export function ProfilePage() {
 				setTimeout(() => setConfigStatus(null), 3000);
 			}
 		} catch {
+			if (formOwner.current !== userId) return;
 			setConfigStatus('error');
 			setTimeout(() => setConfigStatus(null), 3000);
 		}
@@ -309,6 +329,7 @@ export function ProfilePage() {
 						variant='ghost'
 						size='icon'
 						onClick={handleLogout}
+						disabled={isSigningOut}
 						aria-label='Sign Out'
 						title='Sign Out'
 						className='size-11 shrink-0 rounded-lg border border-line'
@@ -425,116 +446,141 @@ export function ProfilePage() {
 
 					{/* Add Configuration */}
 					<Panel raised className='mb-6 p-4'>
-						<fieldset disabled={!configsLoaded} className='min-w-0'>
-							<h4 className='text-base font-medium text-ivory mb-3'>
-								Add New Configuration
-							</h4>
-
-							<div className='grid grid-cols-1 md:grid-cols-2 gap-4 mb-4'>
-								{/* Provider Selection */}
-								<div>
-									<label className='block text-sm font-medium text-ivory mb-2'>
-										Provider
-									</label>
-									<select
-										aria-label='Provider'
-										value={selectedProvider}
-										onChange={e => {
-											const provider = e.target.value as AiProvider;
-											const rows = configurations.filter(
-												row => row.provider === provider
-											);
-											void showConfig(
-												provider,
-												rows.find(row => row.isActive) ?? rows.at(-1)
-											);
-										}}
-										className='w-full p-2 bg-ink-600 border border-line rounded-md text-ivory'
-									>
-										{Object.entries(AI_PROVIDERS).map(([key, provider]) => (
-											<option key={key} value={key}>
-												{provider.name}
-											</option>
-										))}
-									</select>
-								</div>
-
-								{/* Model Selection */}
-								<div>
-									<label className='block text-sm font-medium text-ivory mb-2'>
-										Model
-									</label>
-									<select
-										aria-label='Model'
-										value={selectedModel}
-										onChange={e => setSelectedModel(e.target.value)}
-										className='w-full p-2 bg-ink-600 border border-line rounded-md text-ivory'
-									>
-										{AI_PROVIDERS[selectedProvider].models.map(model => (
-											<option key={model.id} value={model.id}>
-												{model.name}
-											</option>
-										))}
-									</select>
-								</div>
-							</div>
-
-							{/* API Key Input */}
-							<div className='mb-4'>
-								<label className='block text-sm font-medium text-ivory mb-2'>
-									API Key
-								</label>
-								<div className='flex gap-2'>
-									<div className='flex-1'>
-										<Input
-											type={showApiKey ? 'text' : 'password'}
-											value={apiKey}
-											onChange={e => setApiKey(e.target.value)}
-											placeholder='Enter your API key'
-											className='font-mono text-sm'
-										/>
-									</div>
-									<Button
-										variant='outline'
-										size='sm'
-										onClick={() => setShowApiKey(!showApiKey)}
-										className='px-3'
-									>
-										{showApiKey ? '🙈' : '👁️'}
-									</Button>
-								</div>
-							</div>
-
-							{/* Save Configuration */}
-							<div className='flex gap-2'>
+						{configsStatus === 'error' ? (
+							<div
+								role='alert'
+								className='flex items-center justify-between gap-4'
+							>
+								<p className='text-sm text-destructive'>
+									Couldn’t load your saved settings.
+								</p>
 								<Button
-									onClick={handleApiConfigSave}
-									disabled={
-										!selectedProvider ||
-										!selectedModel ||
-										!apiKey.trim() ||
-										configStatus === 'saving'
-									}
-									className='bg-brass text-ink-900 hover:bg-brass-bright font-medium'
+									variant='outline'
 									size='sm'
+									onClick={() => setLoadAttempt(attempt => attempt + 1)}
 								>
-									{configStatus === 'saving'
-										? 'Saving...'
-										: 'Save Configuration'}
+									Retry
 								</Button>
 							</div>
+						) : (
+							<fieldset
+								disabled={configsStatus !== 'ready'}
+								className='min-w-0'
+							>
+								<h4 className='text-base font-medium text-ivory mb-3'>
+									Add New Configuration
+								</h4>
 
-							{configStatus === 'saved' && (
-								<p className='text-sm text-jungle mt-2'>
-									✓ Configuration saved successfully
-								</p>
-							)}
-							{configStatus === 'error' && (
-								<p className='text-sm text-destructive mt-2'>
-									✗ Failed to save configuration
-								</p>
-							)}
-						</fieldset>
+								<div className='grid grid-cols-1 md:grid-cols-2 gap-4 mb-4'>
+									{/* Provider Selection */}
+									<div>
+										<label className='block text-sm font-medium text-ivory mb-2'>
+											Provider
+										</label>
+										<select
+											aria-label='Provider'
+											value={selectedProvider}
+											onChange={e => {
+												const provider = e.target.value as AiProvider;
+												const rows = configurations.filter(
+													row => row.provider === provider
+												);
+												void showConfig(
+													provider,
+													rows.find(row => row.isActive) ?? rows.at(-1)
+												);
+											}}
+											className='w-full p-2 bg-ink-600 border border-line rounded-md text-ivory'
+										>
+											{Object.entries(AI_PROVIDERS).map(([key, provider]) => (
+												<option key={key} value={key}>
+													{provider.name}
+												</option>
+											))}
+										</select>
+									</div>
+
+									{/* Model Selection */}
+									<div>
+										<label className='block text-sm font-medium text-ivory mb-2'>
+											Model
+										</label>
+										<select
+											aria-label='Model'
+											value={selectedModel}
+											onChange={e => setSelectedModel(e.target.value)}
+											className='w-full p-2 bg-ink-600 border border-line rounded-md text-ivory'
+										>
+											{AI_PROVIDERS[selectedProvider].models.map(model => (
+												<option key={model.id} value={model.id}>
+													{model.name}
+												</option>
+											))}
+										</select>
+									</div>
+								</div>
+
+								{/* API Key Input */}
+								<div className='mb-4'>
+									<label className='block text-sm font-medium text-ivory mb-2'>
+										API Key
+									</label>
+									<div className='flex gap-2'>
+										<div className='flex-1'>
+											<Input
+												type={showApiKey ? 'text' : 'password'}
+												value={apiKey}
+												onChange={e => {
+													// Typing wins over a saved key still loading.
+													latestKey.current += 1;
+													setApiKey(e.target.value);
+												}}
+												placeholder='Enter your API key'
+												className='font-mono text-sm'
+											/>
+										</div>
+										<Button
+											variant='outline'
+											size='sm'
+											onClick={() => setShowApiKey(!showApiKey)}
+											className='px-3'
+										>
+											{showApiKey ? '🙈' : '👁️'}
+										</Button>
+									</div>
+								</div>
+
+								{/* Save Configuration */}
+								<div className='flex gap-2'>
+									<Button
+										onClick={handleApiConfigSave}
+										disabled={
+											!selectedProvider ||
+											!selectedModel ||
+											!apiKey.trim() ||
+											configStatus === 'saving'
+										}
+										className='bg-brass text-ink-900 hover:bg-brass-bright font-medium'
+										size='sm'
+									>
+										{configStatus === 'saving'
+											? 'Saving...'
+											: 'Save Configuration'}
+									</Button>
+								</div>
+
+								{configStatus === 'saved' && (
+									<p className='text-sm text-jungle mt-2'>
+										✓ Configuration saved successfully
+									</p>
+								)}
+								{configStatus === 'error' && (
+									<p className='text-sm text-destructive mt-2'>
+										✗ Failed to save configuration
+									</p>
+								)}
+							</fieldset>
+						)}
 					</Panel>
 				</Panel>
 

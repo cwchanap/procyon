@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { recheckSession, useAuth } from '../lib/auth';
 import ThemeToggle from './ThemeToggle';
 import {
@@ -23,11 +23,9 @@ const AUTHED_NAV: NavItem[] = [
 
 export function AppShell() {
 	const { isAuthenticated, loading, revalidated } = useAuth();
-	const [path, setPath] = useState('/');
-
-	useEffect(() => {
-		setPath(window.location.pathname);
-	}, []);
+	// Only ever rendered in the browser (client:only), so this is right from the
+	// first frame.
+	const path = window.location.pathname;
 
 	// Hydrate the AI config store on game pages for authenticated users.
 	// Aeroplane is not one of them: it has no provider consumer.
