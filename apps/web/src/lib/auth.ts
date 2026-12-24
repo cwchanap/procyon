@@ -128,22 +128,18 @@ async function fetchSession(): Promise<SessionResult> {
  * Check the session again and tell every island the answer. For a page that
  * the browser brought back from its back/forward cache, where the user may
  * have signed out or in since. Resolves to true only once the server has
- * confirmed who is signed in. A transient failure is retried like the first
- * check on page load; if it lasts, nothing changes and this resolves to false.
+ * confirmed who is signed in. A transient failure is retried until the server
+ * answers: giving up would leave a restored game without its AI, and a reload
+ * would lose the game.
  */
 export async function recheckSession(): Promise<boolean> {
 	let result = await fetchSession();
-	for (
-		let retry = 0;
-		result.status === 'error' && retry < REVALIDATE_MAX_RETRIES;
-		retry++
-	) {
+	while (result.status === 'error') {
 		await new Promise(resolve =>
 			setTimeout(resolve, REVALIDATE_RETRY_DELAY_MS)
 		);
 		result = await fetchSession();
 	}
-	if (result.status === 'error') return false;
 	if (result.status === 'unauthenticated') {
 		clearAIConfig();
 		resetAIConfigStore();

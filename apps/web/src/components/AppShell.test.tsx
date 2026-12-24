@@ -26,8 +26,7 @@ const testWindow = () => window as unknown as TestWindow;
 
 let originalFetch: typeof globalThis.fetch;
 let requests: string[];
-/** How many session checks fail before the API answers again. */
-let failingSessions: number;
+let sessionFails: boolean;
 /** The API's answer for a signed-in user; null means signed out. */
 let savedConfig: { provider: string; modelName: string; apiKey: string } | null;
 
@@ -76,17 +75,14 @@ describe('AppShell', () => {
 			value: window.localStorage,
 		});
 		savedConfig = null;
-		failingSessions = 0;
+		sessionFails = false;
 		globalThis.fetch = (async (input: RequestInfo | URL) => {
 			const url = String(input);
 			if (url.endsWith('/auth/session')) {
 				// Listed once answered, to show what did not wait for it.
 				await new Promise(resolve => setTimeout(resolve, 2));
 				requests.push(url);
-				if (failingSessions > 0) {
-					failingSessions--;
-					return new Response('{}', { status: 503 });
-				}
+				if (sessionFails) return new Response('{}', { status: 503 });
 				return savedConfig
 					? Response.json({ user: USER })
 					: new Response('{}', { status: 401 });
@@ -231,10 +227,7 @@ describe('AppShell', () => {
 		]);
 	});
 
-	test.each([
-		['loads the AI config once a failing session check works', 1, 'new'],
-		['loads no AI key while every session check fails', 99, ''],
-	])('on Back, %s', async (_label, failures, expectedKey) => {
+	test('on Back, waits for a failing session check to work before it loads the AI key', async () => {
 		savedConfig = {
 			provider: 'gemini',
 			modelName: 'gemini-2.5-pro',
@@ -245,7 +238,7 @@ describe('AppShell', () => {
 
 		savedConfig = { ...savedConfig, apiKey: 'new' };
 		requests = [];
-		failingSessions = failures;
+		sessionFails = true;
 		// Skip the seconds between two checks.
 		const realSetTimeout = globalThis.setTimeout;
 		globalThis.setTimeout = ((fn: () => void, delay?: number) =>
@@ -255,14 +248,17 @@ describe('AppShell', () => {
 			)) as typeof setTimeout;
 		try {
 			await restorePage(50);
+			expect(requests.length).toBeGreaterThan(4);
+			expect(requests.some(url => url.includes('/ai-config'))).toBe(false);
+			expect(getConfigSlice().config.apiKey).toBe('');
+
+			sessionFails = false;
+			await act(() => new Promise<void>(done => realSetTimeout(done, 50)));
+			expect(getConfigSlice().config.apiKey).toBe('new');
 		} finally {
+			sessionFails = false;
 			globalThis.setTimeout = realSetTimeout;
 		}
-
-		expect(getConfigSlice().config.apiKey).toBe(expectedKey);
-		expect(requests.some(url => url.includes('/ai-config'))).toBe(
-			expectedKey !== ''
-		);
 	});
 
 	test('drops the session and the AI key when Back restores a page after sign out', async () => {
