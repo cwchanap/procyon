@@ -179,6 +179,14 @@ export function ProfilePage() {
 		};
 	}, [userId, loadAttempt]);
 
+	// Hide a finished save's message after a while. The timer ends with the
+	// message, so it cannot unlock the form during a later save.
+	useEffect(() => {
+		if (configStatus !== 'saved' && configStatus !== 'error') return;
+		const timer = setTimeout(() => setConfigStatus(null), 3000);
+		return () => clearTimeout(timer);
+	}, [configStatus]);
+
 	useEffect(() => {
 		if (!loading) {
 			setHasAttemptedAuth(true);
@@ -285,7 +293,6 @@ export function ProfilePage() {
 				}
 				setConfigurations(rows);
 				setConfigStatus('saved');
-				setTimeout(() => setConfigStatus(null), 3000);
 			} else {
 				await response.text();
 
@@ -296,12 +303,10 @@ export function ProfilePage() {
 				}
 
 				setConfigStatus('error');
-				setTimeout(() => setConfigStatus(null), 3000);
 			}
 		} catch {
 			if (formOwner.current !== userId) return;
 			setConfigStatus('error');
-			setTimeout(() => setConfigStatus(null), 3000);
 		}
 	};
 
