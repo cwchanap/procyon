@@ -64,7 +64,7 @@ interface AiConfiguration {
 }
 
 export function ProfilePage() {
-	const { user, isAuthenticated, loading, logout } = useAuth();
+	const { user, isAuthenticated, loading, revalidated, logout } = useAuth();
 	const [isHydrated, setIsHydrated] = useState(false);
 	const [isSigningOut, setIsSigningOut] = useState(false);
 	const [hasAttemptedAuth, setHasAttemptedAuth] = useState(false);
@@ -145,14 +145,15 @@ export function ProfilePage() {
 	};
 
 	// Once signed in, load the saved rows and show the active one. Keyed on the
-	// user, so another account never sees or saves the last one's key.
-	const userId = isAuthenticated ? user?.id : undefined;
+	// user, so another account never sees or saves the last one's key, and
+	// started over when Back restores the page and the session is checked again.
+	const userId = isAuthenticated && revalidated ? user?.id : undefined;
 	useEffect(() => {
 		if (!userId) return;
 		formOwner.current = userId;
 		let current = true;
 		void fetchConfigurations().then(rows => {
-			// Not if the user signed out or changed meanwhile.
+			// Not if the user signed out, changed or is checked again meanwhile.
 			if (!current) return;
 			if (!rows) {
 				setConfigsStatus('error');
@@ -273,10 +274,17 @@ export function ProfilePage() {
 			if (formOwner.current !== userId) return;
 
 			if (response.ok) {
-				setConfigStatus('saved');
+				// The form stays locked until the new rows are in: picking a
+				// provider from the old ones could undo this save.
 				const rows = await fetchConfigurations();
 				if (formOwner.current !== userId) return;
-				if (rows) setConfigurations(rows);
+				if (!rows) {
+					setConfigStatus(null);
+					setConfigsStatus('error');
+					return;
+				}
+				setConfigurations(rows);
+				setConfigStatus('saved');
 				setTimeout(() => setConfigStatus(null), 3000);
 			} else {
 				await response.text();
@@ -464,7 +472,9 @@ export function ProfilePage() {
 							</div>
 						) : (
 							<fieldset
-								disabled={configsStatus !== 'ready'}
+								disabled={
+									configsStatus !== 'ready' || configStatus === 'saving'
+								}
 								className='min-w-0'
 							>
 								<h4 className='text-base font-medium text-ivory mb-3'>

@@ -242,7 +242,7 @@ describe('ProfilePage', () => {
 		sessionUser = { ...USER, id: 'other-user', username: 'other' };
 		rows = [row(3, 'openai', 'gpt-4o', 'other-key', true)];
 		const releaseList = hold('GET /ai-config');
-		await act(async () => void (await recheckSession()));
+		await act(recheckSession);
 
 		expect(view.form().apiKey).toBe('');
 		releaseList();
@@ -367,22 +367,74 @@ describe('ProfilePage', () => {
 		});
 	});
 
-	test('keeps the provider picked while a save is still in flight', async () => {
+	test('locks the form until a save and the new list are done', async () => {
+		rows = [
+			row(1, 'gemini', 'gemini-2.5-pro', 'gemini-key', true),
+			row(2, 'openai', 'gpt-4o', 'openai-key'),
+		];
 		const view = renderProfile();
 		await waitFor(() => expect(view.form().apiKey).toBe('gemini-key'));
+		const form = view.getByLabelText('Provider').closest('fieldset')!;
 		const releaseSave = hold('POST /ai-config');
+		const releaseList = hold('GET /ai-config');
 
+		view.pick('Model', 'gemini-2.5-flash');
 		view.save();
-		view.pick('Provider', 'openai');
 		await settle();
+		expect(form.disabled).toBe(true);
 		releaseSave();
 		await settle();
+		expect(form.disabled).toBe(true);
+		releaseList();
+		await waitFor(() => expect(form.disabled).toBe(false));
 
-		expect(view.form()).toEqual({
-			provider: 'openai',
-			model: 'gpt-4o',
-			apiKey: 'openai-key',
-		});
+		view.pick('Provider', 'openai');
+		await settle();
+		view.pick('Provider', 'gemini');
+		await settle();
+		expect(view.form().model).toBe('gemini-2.5-flash');
+	});
+
+	test('offers Retry when the list fails to load after a save', async () => {
+		const view = renderProfile();
+		await waitFor(() => expect(view.form().apiKey).toBe('gemini-key'));
+		listStatus = 500;
+		view.pick('Model', 'gemini-2.5-flash');
+		view.save();
+		const retry = await view.findByRole('button', { name: 'Retry' });
+
+		listStatus = 200;
+		fireEvent.click(retry);
+		await waitFor(() =>
+			expect(view.form()).toEqual({
+				provider: 'gemini',
+				model: 'gemini-2.5-flash',
+				apiKey: 'gemini-key',
+			})
+		);
+	});
+
+	test('drops the key and locks the form while the session is checked again', async () => {
+		const view = renderProfile();
+		await waitFor(() => expect(view.form().apiKey).toBe('gemini-key'));
+		const form = view.getByLabelText('Provider').closest('fieldset')!;
+		// A key that is still loading must not come back either.
+		const releaseKey = hold('GET /ai-config/2/full');
+		view.pick('Provider', 'openai');
+		rows[0]!.apiKey = 'new-gemini-key';
+		const releaseSession = hold('GET /auth/session');
+
+		let checked = Promise.resolve();
+		await act(async () => void (checked = recheckSession()));
+		releaseKey();
+		await settle();
+		expect(view.form().apiKey).toBe('');
+		expect(form.disabled).toBe(true);
+
+		releaseSession();
+		await act(() => checked);
+		await waitFor(() => expect(view.form().apiKey).toBe('new-gemini-key'));
+		expect(form.disabled).toBe(false);
 	});
 
 	test('keeps a key typed while the saved one is still loading', async () => {
@@ -409,7 +461,7 @@ describe('ProfilePage', () => {
 		held.clear();
 		sessionUser = { ...USER, id: 'other-user', username: 'other' };
 		rows = [row(3, 'openai', 'gpt-4o', 'other-key', true)];
-		await act(async () => void (await recheckSession()));
+		await act(recheckSession);
 		await waitFor(() => expect(view.form().apiKey).toBe('other-key'));
 		releaseOldList();
 		await settle();
@@ -431,7 +483,7 @@ describe('ProfilePage', () => {
 
 		sessionUser = { ...USER, id: 'other-user', username: 'other' };
 		rows = [];
-		await act(async () => void (await recheckSession()));
+		await act(recheckSession);
 		await settle();
 
 		expect(view.form()).toEqual({

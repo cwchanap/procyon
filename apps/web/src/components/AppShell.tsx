@@ -8,10 +8,7 @@ import {
 	PUBLIC_NAV,
 	type NavItem,
 } from './NavRail';
-import {
-	hydrate as hydrateAIConfig,
-	resetAIConfigStore,
-} from '../lib/ai/ai-config-store';
+import { hydrate as hydrateAIConfig } from '../lib/ai/ai-config-store';
 import { isAIConfigGamePath } from '../lib/game-id';
 
 const GUEST_NAV: NavItem[] = [{ label: 'Login', href: '/login', icon: 'user' }];
@@ -47,24 +44,16 @@ export function AppShell() {
 	}, [loading, isAuthenticated, revalidated]);
 
 	// Back can bring a page back frozen, with its old session and AI key in
-	// memory, after a sign-out or an AI change on Profile. Load both again,
-	// session first: the game must know its player before it gets their key.
+	// memory, after a sign-out or an AI change on Profile. Checking the session
+	// drops `revalidated` until the server answers, and the effect above then
+	// loads the key again.
 	useEffect(() => {
-		const onPageShow = async (event: PageTransitionEvent) => {
-			if (!event.persisted) return;
-			resetAIConfigStore();
-			const signedIn = await recheckSession();
-			if (
-				signedIn &&
-				isAuthenticated &&
-				isAIConfigGamePath(window.location.pathname)
-			) {
-				void hydrateAIConfig();
-			}
+		const onPageShow = (event: PageTransitionEvent) => {
+			if (event.persisted) void recheckSession();
 		};
 		window.addEventListener('pageshow', onPageShow);
 		return () => window.removeEventListener('pageshow', onPageShow);
-	}, [isAuthenticated]);
+	}, []);
 
 	useEffect(() => {
 		if (loading) return;
