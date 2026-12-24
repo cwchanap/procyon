@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { env } from './env';
 import {
 	resolveApiBaseUrl,
@@ -36,6 +37,12 @@ declare global {
  * mounted islands stay in sync without a shared React context.
  */
 export const AUTH_CHANGE_EVENT = 'procyon-auth-change';
+
+/**
+ * Tells every island that the session is being checked again, so none of them
+ * may trust its user until the next {@link AUTH_CHANGE_EVENT}.
+ */
+const SESSION_RECHECK_EVENT = 'procyon-session-recheck';
 
 interface AuthChangeDetail {
 	user: AuthUser | null;
@@ -127,12 +134,14 @@ async function fetchSession(): Promise<SessionResult> {
 /**
  * Check the session again and tell every island the answer. For a page that
  * the browser brought back from its back/forward cache, where the user may
- * have signed out or in since. Resolves to true only once the server has
- * confirmed who is signed in. A transient failure is retried until the server
- * answers: giving up would leave a restored game without its AI, and a reload
- * would lose the game.
+ * have signed out or in since. Until the server answers, `revalidated` is
+ * false everywhere and the AI key is gone. A transient failure is retried
+ * until then: giving up would leave a restored game without its AI, and a
+ * reload would lose the game.
  */
-export async function recheckSession(): Promise<boolean> {
+export async function recheckSession(): Promise<void> {
+	resetAIConfigStore();
+	globalThis.dispatchEvent(new Event(SESSION_RECHECK_EVENT));
 	let result = await fetchSession();
 	while (result.status === 'error') {
 		await new Promise(resolve =>
@@ -140,12 +149,8 @@ export async function recheckSession(): Promise<boolean> {
 		);
 		result = await fetchSession();
 	}
-	if (result.status === 'unauthenticated') {
-		clearAIConfig();
-		resetAIConfigStore();
-	}
+	if (result.status === 'unauthenticated') clearAIConfig();
 	dispatchAuthChange(result.status === 'ok' ? result.user : null);
-	return result.status === 'ok';
 }
 
 async function postGoogleLogin(idToken: string): Promise<GoogleLoginResult> {
@@ -441,7 +446,12 @@ export function useAuth(options?: UseAuthOptions) {
 			setLoading(false);
 		};
 
+		// At once: a restored page must drop its keys before it can be used, and
+		// the later answer must not merge with this into no change at all.
+		const handleRecheck = () => flushSync(() => setRevalidated(false));
+
 		globalThis.addEventListener(AUTH_CHANGE_EVENT, handleAuthChange);
+		globalThis.addEventListener(SESSION_RECHECK_EVENT, handleRecheck);
 
 		return () => {
 			mounted = false;
@@ -450,6 +460,7 @@ export function useAuth(options?: UseAuthOptions) {
 				revalidateTimer = null;
 			}
 			globalThis.removeEventListener(AUTH_CHANGE_EVENT, handleAuthChange);
+			globalThis.removeEventListener(SESSION_RECHECK_EVENT, handleRecheck);
 		};
 	}, []);
 
