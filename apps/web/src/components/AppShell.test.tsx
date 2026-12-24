@@ -277,6 +277,36 @@ describe('AppShell', () => {
 		expect(linkTexts(railNav)).toEqual(['Play', 'Puzzles', 'Login']);
 	});
 
+	test('uses only the answer to the last check when Back restores a page twice', async () => {
+		savedConfig = {
+			provider: 'gemini',
+			modelName: 'gemini-2.5-pro',
+			apiKey: 'old',
+		};
+		const { railNav } = renderShell(USER, '/shogi');
+		await waitFor(() => expect(getConfigSlice().config.apiKey).toBe('old'));
+
+		const answers: Array<(response: Response) => void> = [];
+		const apiFetch = globalThis.fetch;
+		globalThis.fetch = ((input: RequestInfo | URL) =>
+			String(input).endsWith('/auth/session')
+				? new Promise<Response>(resolve => answers.push(resolve))
+				: apiFetch(input)) as typeof fetch;
+		await restorePage();
+		await restorePage();
+		expect(answers.length).toBe(2);
+
+		await act(async () => answers[0]!(Response.json({ user: USER })));
+		await act(() => new Promise<void>(done => setTimeout(done, 10)));
+		expect(getConfigSlice().config.apiKey).toBe('');
+
+		await act(async () => answers[1]!(new Response('{}', { status: 401 })));
+		await waitFor(() =>
+			expect(linkTexts(railNav)).toEqual(['Play', 'Puzzles', 'Login'])
+		);
+		expect(getConfigSlice().config.apiKey).toBe('');
+	});
+
 	test('does not load the AI config on other pages', async () => {
 		const { railNav } = renderShell(USER, '/profile');
 

@@ -514,7 +514,9 @@ const ChessGame: React.FC<ChessGameProps> = ({ rivalSessionOptions }) => {
 	// Effect to trigger rival moves. Turn ownership is read from the frozen
 	// active session (never the mutable setup). Config readiness was already
 	// validated at Start (the LLM provider froze its config), so this no
-	// longer gates on `configPending`.
+	// longer gates on `configPending`. An LLM rival still waits while Back
+	// has the session checked again: its key may be a signed-out user's.
+	const rivalMayMove = activeSession?.opponent.kind !== 'llm' || revalidated;
 	useEffect(() => {
 		if (
 			gameMode === 'ai' &&
@@ -522,6 +524,7 @@ const ChessGame: React.FC<ChessGameProps> = ({ rivalSessionOptions }) => {
 			activeSession &&
 			gameState.currentPlayer === activeSession.rivalSide &&
 			isAITurn(gameState) &&
+			rivalMayMove &&
 			!gameOver &&
 			!gameState.isAiThinking &&
 			!isAiPaused &&
@@ -540,6 +543,7 @@ const ChessGame: React.FC<ChessGameProps> = ({ rivalSessionOptions }) => {
 		gameMode,
 		gameStarted,
 		activeSession,
+		rivalMayMove,
 		rivalSession.rivalThinking,
 		rivalSession.rivalError,
 		makeRivalMoveAsync,
