@@ -100,6 +100,24 @@ test.describe('Homepage', () => {
 		}
 	});
 
+	test('should keep the phone heading clear of the theme button', async ({
+		page,
+	}) => {
+		// 240px is a small phone zoomed in.
+		for (const width of [240, 320, 390]) {
+			await page.setViewportSize({ width, height: 568 });
+			await page.goto('/');
+			const header = page.getByRole('banner');
+			const toggle = header.getByRole('button', { name: /switch to/i });
+			await expect(toggle).toBeVisible({ timeout: 15000 });
+			const heading = page.getByRole('heading', { name: 'Pick a board' });
+			const box = (await heading.boundingBox())!;
+			expect(box.x + box.width, `${width}px`).toBeLessThanOrEqual(
+				(await toggle.boundingBox())!.x
+			);
+		}
+	});
+
 	for (const viewport of [
 		{ width: 390, height: 844 },
 		{ width: 1440, height: 900 },
