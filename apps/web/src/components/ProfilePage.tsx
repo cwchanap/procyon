@@ -75,6 +75,9 @@ export function ProfilePage() {
 
 	// AI Configuration state
 	const [configurations, setConfigurations] = useState<AiConfiguration[]>([]);
+	// The form waits for the saved rows, or it could not show a picked
+	// provider's saved key.
+	const [configsLoaded, setConfigsLoaded] = useState(false);
 	const [selectedProvider, setSelectedProvider] =
 		useState<AiProvider>('gemini');
 	const [selectedModel, setSelectedModel] = useState<string>(
@@ -143,16 +146,17 @@ export function ProfilePage() {
 		if (!isAuthenticated) return;
 		const load = latestLoad.current;
 		void fetchConfigurations().then(rows => {
+			// Not if the user signed out meanwhile.
+			if (load !== latestLoad.current) return;
+			setConfigsLoaded(true);
 			const saved = rows.find(row => row.isActive) ?? rows[0];
-			// Not if a provider was picked, or the user signed out, meanwhile.
-			if (saved && load === latestLoad.current) {
-				void showConfig(saved.provider, saved);
-			}
+			if (saved) void showConfig(saved.provider, saved);
 		});
 		return () => {
 			// Signed out: drop any pending load and the raw key.
 			latestLoad.current += 1;
 			setApiKey('');
+			setConfigsLoaded(false);
 		};
 	}, [isAuthenticated]);
 
@@ -418,112 +422,116 @@ export function ProfilePage() {
 
 					{/* Add Configuration */}
 					<Panel raised className='mb-6 p-4'>
-						<h4 className='text-base font-medium text-ivory mb-3'>
-							Add New Configuration
-						</h4>
+						<fieldset disabled={!configsLoaded} className='min-w-0'>
+							<h4 className='text-base font-medium text-ivory mb-3'>
+								Add New Configuration
+							</h4>
 
-						<div className='grid grid-cols-1 md:grid-cols-2 gap-4 mb-4'>
-							{/* Provider Selection */}
-							<div>
-								<label className='block text-sm font-medium text-ivory mb-2'>
-									Provider
-								</label>
-								<select
-									aria-label='Provider'
-									value={selectedProvider}
-									onChange={e => {
-										const provider = e.target.value as AiProvider;
-										const rows = configurations.filter(
-											row => row.provider === provider
-										);
-										void showConfig(
-											provider,
-											rows.find(row => row.isActive) ?? rows.at(-1)
-										);
-									}}
-									className='w-full p-2 bg-ink-600 border border-line rounded-md text-ivory'
-								>
-									{Object.entries(AI_PROVIDERS).map(([key, provider]) => (
-										<option key={key} value={key}>
-											{provider.name}
-										</option>
-									))}
-								</select>
-							</div>
-
-							{/* Model Selection */}
-							<div>
-								<label className='block text-sm font-medium text-ivory mb-2'>
-									Model
-								</label>
-								<select
-									aria-label='Model'
-									value={selectedModel}
-									onChange={e => setSelectedModel(e.target.value)}
-									className='w-full p-2 bg-ink-600 border border-line rounded-md text-ivory'
-								>
-									{AI_PROVIDERS[selectedProvider].models.map(model => (
-										<option key={model.id} value={model.id}>
-											{model.name}
-										</option>
-									))}
-								</select>
-							</div>
-						</div>
-
-						{/* API Key Input */}
-						<div className='mb-4'>
-							<label className='block text-sm font-medium text-ivory mb-2'>
-								API Key
-							</label>
-							<div className='flex gap-2'>
-								<div className='flex-1'>
-									<Input
-										type={showApiKey ? 'text' : 'password'}
-										value={apiKey}
-										onChange={e => setApiKey(e.target.value)}
-										placeholder='Enter your API key'
-										className='font-mono text-sm'
-									/>
+							<div className='grid grid-cols-1 md:grid-cols-2 gap-4 mb-4'>
+								{/* Provider Selection */}
+								<div>
+									<label className='block text-sm font-medium text-ivory mb-2'>
+										Provider
+									</label>
+									<select
+										aria-label='Provider'
+										value={selectedProvider}
+										onChange={e => {
+											const provider = e.target.value as AiProvider;
+											const rows = configurations.filter(
+												row => row.provider === provider
+											);
+											void showConfig(
+												provider,
+												rows.find(row => row.isActive) ?? rows.at(-1)
+											);
+										}}
+										className='w-full p-2 bg-ink-600 border border-line rounded-md text-ivory'
+									>
+										{Object.entries(AI_PROVIDERS).map(([key, provider]) => (
+											<option key={key} value={key}>
+												{provider.name}
+											</option>
+										))}
+									</select>
 								</div>
+
+								{/* Model Selection */}
+								<div>
+									<label className='block text-sm font-medium text-ivory mb-2'>
+										Model
+									</label>
+									<select
+										aria-label='Model'
+										value={selectedModel}
+										onChange={e => setSelectedModel(e.target.value)}
+										className='w-full p-2 bg-ink-600 border border-line rounded-md text-ivory'
+									>
+										{AI_PROVIDERS[selectedProvider].models.map(model => (
+											<option key={model.id} value={model.id}>
+												{model.name}
+											</option>
+										))}
+									</select>
+								</div>
+							</div>
+
+							{/* API Key Input */}
+							<div className='mb-4'>
+								<label className='block text-sm font-medium text-ivory mb-2'>
+									API Key
+								</label>
+								<div className='flex gap-2'>
+									<div className='flex-1'>
+										<Input
+											type={showApiKey ? 'text' : 'password'}
+											value={apiKey}
+											onChange={e => setApiKey(e.target.value)}
+											placeholder='Enter your API key'
+											className='font-mono text-sm'
+										/>
+									</div>
+									<Button
+										variant='outline'
+										size='sm'
+										onClick={() => setShowApiKey(!showApiKey)}
+										className='px-3'
+									>
+										{showApiKey ? '🙈' : '👁️'}
+									</Button>
+								</div>
+							</div>
+
+							{/* Save Configuration */}
+							<div className='flex gap-2'>
 								<Button
-									variant='outline'
+									onClick={handleApiConfigSave}
+									disabled={
+										!selectedProvider ||
+										!selectedModel ||
+										!apiKey.trim() ||
+										configStatus === 'saving'
+									}
+									className='bg-brass text-ink-900 hover:bg-brass-bright font-medium'
 									size='sm'
-									onClick={() => setShowApiKey(!showApiKey)}
-									className='px-3'
 								>
-									{showApiKey ? '🙈' : '👁️'}
+									{configStatus === 'saving'
+										? 'Saving...'
+										: 'Save Configuration'}
 								</Button>
 							</div>
-						</div>
 
-						{/* Save Configuration */}
-						<div className='flex gap-2'>
-							<Button
-								onClick={handleApiConfigSave}
-								disabled={
-									!selectedProvider ||
-									!selectedModel ||
-									!apiKey.trim() ||
-									configStatus === 'saving'
-								}
-								className='bg-brass text-ink-900 hover:bg-brass-bright font-medium'
-								size='sm'
-							>
-								{configStatus === 'saving' ? 'Saving...' : 'Save Configuration'}
-							</Button>
-						</div>
-
-						{configStatus === 'saved' && (
-							<p className='text-sm text-jungle mt-2'>
-								✓ Configuration saved successfully
-							</p>
-						)}
-						{configStatus === 'error' && (
-							<p className='text-sm text-destructive mt-2'>
-								✗ Failed to save configuration
-							</p>
-						)}
+							{configStatus === 'saved' && (
+								<p className='text-sm text-jungle mt-2'>
+									✓ Configuration saved successfully
+								</p>
+							)}
+							{configStatus === 'error' && (
+								<p className='text-sm text-destructive mt-2'>
+									✗ Failed to save configuration
+								</p>
+							)}
+						</fieldset>
 					</Panel>
 				</Panel>
 

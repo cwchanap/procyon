@@ -208,6 +208,7 @@ describe('ProfilePage', () => {
 
 		fireEvent.click(getByRole('button', { name: 'Sign Out' }));
 		await waitFor(() => expect(window.location.pathname).toBe('/'));
+		await settle();
 		releaseList();
 		await settle();
 
@@ -349,14 +350,14 @@ describe('ProfilePage', () => {
 		});
 	});
 
-	test('keeps the provider picked before the saved list arrived', async () => {
+	test('locks the form until the saved list arrived', async () => {
 		const releaseList = hold('GET /ai-config');
 		const view = renderProfile();
+		const form = view.getByLabelText('Provider').closest('fieldset')!;
+		expect(form.disabled).toBe(true);
 
-		view.pick('Provider', 'openrouter');
 		releaseList();
-		await settle();
-
-		expect(view.form().provider).toBe('openrouter');
+		await waitFor(() => expect(form.disabled).toBe(false));
+		await waitFor(() => expect(view.form().apiKey).toBe('gemini-key'));
 	});
 });

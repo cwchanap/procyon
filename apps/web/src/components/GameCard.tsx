@@ -5,8 +5,10 @@ import { GAME_ROUTES, type GameId } from '../lib/game-id';
 import { cn } from '../lib/utils';
 
 /**
- * Per-game badge and art crop. The crop classes place the board drawing inside
- * the card: the unprefixed set is for the phone grid, `lg:` for desktop.
+ * Per-game badge and art crop. The crop classes size and shift the board
+ * drawing inside the card: the unprefixed set is for the phone grid, `lg:` for
+ * desktop. The shift is a share of the drawing, and the `cqh` width keeps the
+ * drawing taller than the card, so that it fills a card of any shape.
  */
 const CARD_LOOK: Record<
 	GameId,
@@ -15,27 +17,27 @@ const CARD_LOOK: Record<
 	chess: {
 		glyph: '♞\uFE0E',
 		badge: 'bg-chess text-[#0e0d0b]',
-		crop: 'w-[118%] -left-[9%] -top-[52%] -rotate-7 lg:-top-[46%]',
+		crop: 'w-[max(118%,140cqh)] -translate-y-[21%] -rotate-7',
 	},
 	aeroplane: {
 		glyph: '✈\uFE0E',
 		badge: 'bg-aeroplane text-[#0e0d0b]',
-		crop: 'w-[150%] -left-[25%] -top-[30%] lg:w-[112%] lg:-left-[6%] lg:-top-[40%]',
+		crop: 'w-[max(150%,130cqh)] -translate-y-[19%] lg:w-[max(112%,130cqh)]',
 	},
 	xiangqi: {
 		glyph: '象',
 		badge: 'bg-xiangqi text-white',
-		crop: 'w-[170%] -left-[35%] -top-[70%] rotate-7 lg:w-[126%] lg:-left-[13%] lg:-top-[52%]',
+		crop: 'w-[max(170%,155cqh)] -translate-y-[36%] rotate-7 lg:w-[max(126%,135cqh)] lg:-translate-y-[26%]',
 	},
 	shogi: {
 		glyph: '将',
 		badge: 'bg-shogi-light text-[#0e0d0b]',
-		crop: 'w-[180%] -left-[40%] -top-[82%] -rotate-7 lg:w-[126%] lg:-left-[13%] lg:-top-[62%]',
+		crop: 'w-[max(180%,185cqh)] -translate-y-[43%] -rotate-7 lg:w-[max(126%,165cqh)] lg:-translate-y-[34%]',
 	},
 	jungle: {
 		glyph: '獸',
 		badge: 'bg-jungle text-white',
-		crop: 'w-[170%] -left-[35%] -top-[118%] rotate-6 lg:w-[120%] lg:-left-[10%] lg:-top-[74%]',
+		crop: 'w-[max(170%,175cqh)] -translate-y-[52%] rotate-6 lg:w-[max(120%,130cqh)] lg:-translate-y-[34%]',
 	},
 };
 
@@ -65,9 +67,9 @@ const GameCard: React.FC<GameCardProps> = ({
 		>
 			<span
 				aria-hidden='true'
-				className='relative min-h-0 flex-1 overflow-hidden'
+				className='relative min-h-0 flex-1 overflow-hidden [container-type:size]'
 			>
-				<span className={cn('absolute block', crop)}>
+				<span className={cn('absolute left-1/2 block -translate-x-1/2', crop)}>
 					<BoardArt game={gameId} />
 				</span>
 			</span>

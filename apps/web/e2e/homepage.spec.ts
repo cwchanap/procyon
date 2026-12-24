@@ -60,6 +60,46 @@ test.describe('Homepage', () => {
 		expect(await railBoxes(page)).toEqual(before);
 	});
 
+	test('should fill every card with its board on tall and large screens', async ({
+		page,
+	}) => {
+		for (const viewport of [
+			{ width: 390, height: 844 },
+			{ width: 768, height: 1024 },
+			{ width: 1024, height: 1366 },
+			{ width: 1440, height: 900 },
+			{ width: 2200, height: 1300 },
+		]) {
+			await page.setViewportSize(viewport);
+			await page.goto('/');
+			const art = page
+				.getByTestId('game-cards')
+				.locator('a > span:first-child');
+			await expect(art).toHaveCount(GAMES.length);
+			// Every corner of the picture area must show the board drawing.
+			const gaps = await art.evaluateAll(areas =>
+				areas.flatMap(area => {
+					const box = area.getBoundingClientRect();
+					const svg = area.querySelector('svg')!;
+					const inverse = svg.getScreenCTM()!.inverse();
+					const { width, height } = svg.viewBox.baseVal;
+					return [
+						[box.left, box.top],
+						[box.right, box.top],
+						[box.left, box.bottom],
+						[box.right, box.bottom],
+					]
+						.map(([x, y]) => new DOMPoint(x, y).matrixTransform(inverse))
+						.filter(p => p.x < 0 || p.y < 0 || p.x > width || p.y > height)
+						.map(
+							p => `${area.parentElement!.getAttribute('href')} ${p.x},${p.y}`
+						);
+				})
+			);
+			expect(gaps, `${viewport.width}x${viewport.height}`).toEqual([]);
+		}
+	});
+
 	for (const viewport of [
 		{ width: 390, height: 844 },
 		{ width: 1440, height: 900 },
