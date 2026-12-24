@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, render, waitFor, within } from '@testing-library/react';
-import React from 'react';
+import React, { Profiler } from 'react';
 import { setupReactDom } from '../test/reactSetup';
 import { getConfigSlice, resetAIConfigStore } from '../lib/ai/ai-config-store';
 import { __resetSharedAuthUserForTests } from '../lib/auth';
@@ -26,16 +26,18 @@ const testWindow = () => window as unknown as TestWindow;
 
 let originalFetch: typeof globalThis.fetch;
 let requests: string[];
+/** How many session checks fail before the API answers again. */
+let failingSessions: number;
 /** The API's answer for a signed-in user; null means signed out. */
 let savedConfig: { provider: string; modelName: string; apiKey: string } | null;
 
 /** The browser shows a page again from its back/forward cache. */
-const restorePage = () =>
+const restorePage = (wait = 10) =>
 	act(async () => {
 		const event = new window.Event('pageshow');
 		Object.defineProperty(event, 'persisted', { value: true });
 		window.dispatchEvent(event);
-		await new Promise(resolve => setTimeout(resolve, 10));
+		await new Promise(resolve => setTimeout(resolve, wait));
 	});
 
 function renderShell(user: AuthUser | null, path = '/') {
@@ -74,12 +76,17 @@ describe('AppShell', () => {
 			value: window.localStorage,
 		});
 		savedConfig = null;
+		failingSessions = 0;
 		globalThis.fetch = (async (input: RequestInfo | URL) => {
 			const url = String(input);
 			if (url.endsWith('/auth/session')) {
 				// Listed once answered, to show what did not wait for it.
 				await new Promise(resolve => setTimeout(resolve, 2));
 				requests.push(url);
+				if (failingSessions > 0) {
+					failingSessions--;
+					return new Response('{}', { status: 503 });
+				}
 				return savedConfig
 					? Response.json({ user: USER })
 					: new Response('{}', { status: 401 });
@@ -173,6 +180,26 @@ describe('AppShell', () => {
 		expect(currentLinks(tabBar)).toEqual(['Puzzles']);
 	});
 
+	test('marks the current page from the first frame', () => {
+		const frames: string[][] = [];
+		testWindow().happyDOM.setURL('http://localhost:3500/puzzles');
+		testWindow().__PROCYON_INITIAL_AUTH_USER__ = USER;
+		render(
+			<Profiler
+				id='shell'
+				onRender={() =>
+					frames.push([
+						...new Set(currentLinks(document.body).map(text => text ?? '')),
+					])
+				}
+			>
+				<AppShell />
+			</Profiler>
+		);
+
+		expect(frames[0]).toEqual(['Puzzles']);
+	});
+
 	test('loads the AI config on a strategy game page', async () => {
 		renderShell(USER, '/shogi');
 
@@ -202,6 +229,40 @@ describe('AppShell', () => {
 			'/ai-config',
 			'/ai-config/1/full',
 		]);
+	});
+
+	test.each([
+		['loads the AI config once a failing session check works', 1, 'new'],
+		['loads no AI key while every session check fails', 99, ''],
+	])('on Back, %s', async (_label, failures, expectedKey) => {
+		savedConfig = {
+			provider: 'gemini',
+			modelName: 'gemini-2.5-pro',
+			apiKey: 'old',
+		};
+		renderShell(USER, '/shogi');
+		await waitFor(() => expect(getConfigSlice().config.apiKey).toBe('old'));
+
+		savedConfig = { ...savedConfig, apiKey: 'new' };
+		requests = [];
+		failingSessions = failures;
+		// Skip the seconds between two checks.
+		const realSetTimeout = globalThis.setTimeout;
+		globalThis.setTimeout = ((fn: () => void, delay?: number) =>
+			realSetTimeout(
+				fn,
+				delay && delay >= 1000 ? 0 : delay
+			)) as typeof setTimeout;
+		try {
+			await restorePage(50);
+		} finally {
+			globalThis.setTimeout = realSetTimeout;
+		}
+
+		expect(getConfigSlice().config.apiKey).toBe(expectedKey);
+		expect(requests.some(url => url.includes('/ai-config'))).toBe(
+			expectedKey !== ''
+		);
 	});
 
 	test('drops the session and the AI key when Back restores a page after sign out', async () => {
