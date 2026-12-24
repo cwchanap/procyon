@@ -128,15 +128,17 @@ async function fetchSession(): Promise<SessionResult> {
  * Check the session again and tell every island the answer. For a page that
  * the browser brought back from its back/forward cache, where the user may
  * have signed out or in since. A transient failure changes nothing.
+ * Resolves to false when nobody is signed in.
  */
-export async function recheckSession(): Promise<void> {
+export async function recheckSession(): Promise<boolean> {
 	const result = await fetchSession();
-	if (result.status === 'error') return;
+	if (result.status === 'error') return true;
 	if (result.status === 'unauthenticated') {
 		clearAIConfig();
 		resetAIConfigStore();
 	}
 	dispatchAuthChange(result.status === 'ok' ? result.user : null);
+	return result.status === 'ok';
 }
 
 async function postGoogleLogin(idToken: string): Promise<GoogleLoginResult> {
