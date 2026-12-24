@@ -74,16 +74,17 @@ describe('AppShell', () => {
 			value: window.localStorage,
 		});
 		savedConfig = null;
-		globalThis.fetch = ((input: RequestInfo | URL) => {
+		globalThis.fetch = (async (input: RequestInfo | URL) => {
 			const url = String(input);
-			requests.push(url);
 			if (url.endsWith('/auth/session')) {
-				return Promise.resolve(
-					savedConfig
-						? Response.json({ user: USER })
-						: new Response('{}', { status: 401 })
-				);
+				// Listed once answered, to show what did not wait for it.
+				await new Promise(resolve => setTimeout(resolve, 2));
+				requests.push(url);
+				return savedConfig
+					? Response.json({ user: USER })
+					: new Response('{}', { status: 401 });
 			}
+			requests.push(url);
 			if (url.endsWith('/full')) {
 				return Promise.resolve(Response.json(savedConfig));
 			}
@@ -190,10 +191,17 @@ describe('AppShell', () => {
 		await waitFor(() => expect(getConfigSlice().config.apiKey).toBe('old'));
 
 		savedConfig = { provider: 'openai', modelName: 'gpt-4o', apiKey: 'new' };
+		requests = [];
 		await restorePage();
 
 		expect(getConfigSlice().config.provider).toBe('openai');
 		expect(getConfigSlice().config.apiKey).toBe('new');
+		// The key waits until the session check has said who is signed in.
+		expect(requests.map(url => url.split('/api')[1])).toEqual([
+			'/auth/session',
+			'/ai-config',
+			'/ai-config/1/full',
+		]);
 	});
 
 	test('drops the session and the AI key when Back restores a page after sign out', async () => {

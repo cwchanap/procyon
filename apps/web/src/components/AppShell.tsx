@@ -49,13 +49,18 @@ export function AppShell() {
 	}, [loading, isAuthenticated, revalidated]);
 
 	// Back can bring a page back frozen, with its old session and AI key in
-	// memory, after a sign-out or an AI change on Profile. Load both again.
+	// memory, after a sign-out or an AI change on Profile. Load both again,
+	// session first: the game must know its player before it gets their key.
 	useEffect(() => {
-		const onPageShow = (event: PageTransitionEvent) => {
+		const onPageShow = async (event: PageTransitionEvent) => {
 			if (!event.persisted) return;
 			resetAIConfigStore();
-			void recheckSession();
-			if (isAuthenticated && isAIConfigGamePath(window.location.pathname)) {
+			const signedIn = await recheckSession();
+			if (
+				signedIn &&
+				isAuthenticated &&
+				isAIConfigGamePath(window.location.pathname)
+			) {
 				void hydrateAIConfig();
 			}
 		};

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { setupReactDom } from '../test/reactSetup';
-import { __resetSharedAuthUserForTests } from '../lib/auth';
+import { __resetSharedAuthUserForTests, recheckSession } from '../lib/auth';
 import type { AuthUser } from '../lib/auth-helpers';
 import ProfilePage from './ProfilePage';
 
@@ -49,6 +49,7 @@ let requests: string[];
 let posts: unknown[];
 let held: Map<string, Promise<void>>;
 let logoutStatus: number;
+let sessionUser: AuthUser;
 
 /** Keep responses to `request` waiting until the returned function is called. */
 function hold(request: string): () => void {
@@ -76,6 +77,7 @@ function respond(path: string, init?: RequestInit): Response {
 		Object.assign(saved, body);
 		return Response.json({});
 	}
+	if (path === '/auth/session') return Response.json({ user: sessionUser });
 	const full = rows.find(r => path === `/ai-config/${r.id}/full`);
 	if (full) return Response.json(full);
 	if (path === '/ai-config') {
@@ -153,6 +155,7 @@ describe('ProfilePage', () => {
 		posts = [];
 		held = new Map();
 		logoutStatus = 200;
+		sessionUser = USER;
 		globalThis.alert = (message?: unknown) => {
 			alerts.push(String(message));
 		};
@@ -213,6 +216,21 @@ describe('ProfilePage', () => {
 		await settle();
 
 		expect(requests.filter(r => r.endsWith('/full'))).toEqual([]);
+	});
+
+	test("drops the last account's key when another account is signed in", async () => {
+		const view = renderProfile();
+		await waitFor(() => expect(view.form().apiKey).toBe('gemini-key'));
+
+		sessionUser = { ...USER, id: 'other-user', username: 'other' };
+		rows = [row(3, 'openai', 'gpt-4o', 'other-key', true)];
+		const releaseList = hold('GET /ai-config');
+		await act(async () => void (await recheckSession()));
+
+		expect(view.form().apiKey).toBe('');
+		releaseList();
+		await waitFor(() => expect(view.form().apiKey).toBe('other-key'));
+		expect(view.form().provider).toBe('openai');
 	});
 
 	test('switches the active provider to another one with a saved key', async () => {

@@ -141,24 +141,27 @@ export function ProfilePage() {
 		}
 	};
 
-	// Once signed in, load the saved rows and show the active one.
+	// Once signed in, load the saved rows and show the active one. Keyed on the
+	// user, so another account never sees or saves the last one's key.
+	const userId = isAuthenticated ? user?.id : undefined;
 	useEffect(() => {
-		if (!isAuthenticated) return;
+		if (!userId) return;
 		const load = latestLoad.current;
 		void fetchConfigurations().then(rows => {
-			// Not if the user signed out meanwhile.
+			// Not if the user signed out or changed meanwhile.
 			if (load !== latestLoad.current) return;
 			setConfigsLoaded(true);
 			const saved = rows.find(row => row.isActive) ?? rows[0];
 			if (saved) void showConfig(saved.provider, saved);
 		});
 		return () => {
-			// Signed out: drop any pending load and the raw key.
+			// Drop any pending load, the saved rows and the raw key.
 			latestLoad.current += 1;
 			setApiKey('');
+			setConfigurations([]);
 			setConfigsLoaded(false);
 		};
-	}, [isAuthenticated]);
+	}, [userId]);
 
 	useEffect(() => {
 		if (!loading) {
