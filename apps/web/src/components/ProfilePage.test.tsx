@@ -395,6 +395,36 @@ describe('ProfilePage', () => {
 		expect(view.form().model).toBe('gemini-2.5-flash');
 	});
 
+	test("keeps the form locked when an earlier save's message times out", async () => {
+		const view = renderProfile();
+		await waitFor(() => expect(view.form().apiKey).toBe('gemini-key'));
+		const form = view.getByLabelText('Provider').closest('fieldset')!;
+		// The message lasts a tenth of a second instead of three.
+		const realSetTimeout = globalThis.setTimeout;
+		globalThis.setTimeout = ((fn: () => void, delay?: number) =>
+			realSetTimeout(fn, delay === 3000 ? 100 : delay)) as typeof setTimeout;
+		try {
+			view.save();
+			await view.findByText(/saved successfully/i);
+
+			const releaseList = hold('GET /ai-config');
+			view.pick('Model', 'gemini-2.5-flash');
+			view.save();
+			await act(() => new Promise<void>(done => realSetTimeout(done, 200)));
+			expect(posts.length).toBe(2);
+			expect(form.disabled).toBe(true);
+
+			releaseList();
+			await waitFor(() => expect(form.disabled).toBe(false));
+			// The last save's own message still goes away.
+			await waitFor(() =>
+				expect(view.queryAllByText(/saved successfully/i).length).toBe(0)
+			);
+		} finally {
+			globalThis.setTimeout = realSetTimeout;
+		}
+	});
+
 	test('offers Retry when the list fails to load after a save', async () => {
 		const view = renderProfile();
 		await waitFor(() => expect(view.form().apiKey).toBe('gemini-key'));
