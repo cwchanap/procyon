@@ -42,7 +42,7 @@ export const AUTH_CHANGE_EVENT = 'procyon-auth-change';
  * Tells every island that the session is being checked again, so none of them
  * may trust its user until the next {@link AUTH_CHANGE_EVENT}.
  */
-const SESSION_RECHECK_EVENT = 'procyon-session-recheck';
+export const SESSION_RECHECK_EVENT = 'procyon-session-recheck';
 
 interface AuthChangeDetail {
 	user: AuthUser | null;
@@ -131,25 +131,33 @@ async function fetchSession(): Promise<SessionResult> {
 	}
 }
 
+let lastRecheck = 0;
+
 /**
  * Check the session again and tell every island the answer. For a page that
  * the browser brought back from its back/forward cache, where the user may
  * have signed out or in since. Until the server answers, `revalidated` is
  * false everywhere and the AI key is gone. A transient failure is retried
  * until then: giving up would leave a restored game without its AI, and a
- * reload would lose the game.
+ * reload would lose the game. Only the last check counts: a newer one stops
+ * the ones before it.
  */
 export async function recheckSession(): Promise<void> {
+	const recheck = ++lastRecheck;
 	resetAIConfigStore();
 	globalThis.dispatchEvent(new Event(SESSION_RECHECK_EVENT));
 	let result = await fetchSession();
-	while (result.status === 'error') {
+	while (result.status === 'error' && recheck === lastRecheck) {
 		await new Promise(resolve =>
 			setTimeout(resolve, REVALIDATE_RETRY_DELAY_MS)
 		);
-		result = await fetchSession();
+		if (recheck === lastRecheck) result = await fetchSession();
 	}
-	if (result.status === 'unauthenticated') clearAIConfig();
+	if (recheck !== lastRecheck) return;
+	if (result.status === 'unauthenticated') {
+		clearAIConfig();
+		resetAIConfigStore();
+	}
 	dispatchAuthChange(result.status === 'ok' ? result.user : null);
 }
 
@@ -447,8 +455,16 @@ export function useAuth(options?: UseAuthOptions) {
 		};
 
 		// At once: a restored page must drop its keys before it can be used, and
-		// the later answer must not merge with this into no change at all.
-		const handleRecheck = () => flushSync(() => setRevalidated(false));
+		// the later answer must not merge with this into no change at all. This
+		// also supersedes this island's own request from before the page froze.
+		const handleRecheck = () => {
+			eventReceived = true;
+			if (revalidateTimer) {
+				clearTimeout(revalidateTimer);
+				revalidateTimer = null;
+			}
+			flushSync(() => setRevalidated(false));
+		};
 
 		globalThis.addEventListener(AUTH_CHANGE_EVENT, handleAuthChange);
 		globalThis.addEventListener(SESSION_RECHECK_EVENT, handleRecheck);

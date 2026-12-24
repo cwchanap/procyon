@@ -12,7 +12,11 @@ import type { RenderResult } from '@testing-library/react';
 import React from 'react';
 import { setupReactDom } from '../test/reactSetup';
 import ChessGame from './ChessGame';
-import { AUTH_CHANGE_EVENT, __resetSharedAuthUserForTests } from '../lib/auth';
+import {
+	AUTH_CHANGE_EVENT,
+	SESSION_RECHECK_EVENT,
+	__resetSharedAuthUserForTests,
+} from '../lib/auth';
 import { resetAIConfigStore, setConfig } from '../lib/ai/ai-config-store';
 import { ENGINE_MOVE_TIMEOUT_MS } from '../hooks/useChessRivalSession';
 import type { GameState } from '../lib/chess/types';
@@ -1285,6 +1289,33 @@ describe('ChessGame — identity policy, history & tools', () => {
 				new CustomEvent(AUTH_CHANGE_EVENT, { detail: { user: null } })
 			);
 			await waitFor(() => expect(whiteRadio(view).disabled).toBe(false));
+		} finally {
+			authed.restore();
+		}
+	});
+
+	test('an LLM rival does not move while the session is checked again', async () => {
+		const authed = installAuthedEnv(true);
+		const rival = new FakeRivalProvider({ kind: 'llm' });
+		const options = { createLlmProvider: () => rival };
+		try {
+			const view = render(<ChessGame rivalSessionOptions={options} />);
+			await startLlm(view);
+
+			act(
+				() => void globalThis.dispatchEvent(new Event(SESSION_RECHECK_EVENT))
+			);
+			fireEvent.click(view.getByLabelText('Square 6-4'));
+			fireEvent.click(view.getByLabelText('Square 4-4'));
+			// The rival waits one second before each move.
+			await act(() => new Promise<void>(r => setTimeout(r, 1200)));
+			expect(rival.makeMoveCount).toBe(0);
+
+			// The same user is still signed in: the game goes on.
+			act(() => signInEvent({ id: 'user-a', username: 'userA' }));
+			await waitFor(() => expect(rival.makeMoveCount).toBe(1), {
+				timeout: 2000,
+			});
 		} finally {
 			authed.restore();
 		}
