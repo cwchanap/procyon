@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useAuth } from '../lib/auth';
+import { recheckSession, useAuth } from '../lib/auth';
 import ThemeToggle from './ThemeToggle';
 import {
 	HomeLink,
@@ -8,7 +8,10 @@ import {
 	PUBLIC_NAV,
 	type NavItem,
 } from './NavRail';
-import { hydrate as hydrateAIConfig } from '../lib/ai/ai-config-store';
+import {
+	hydrate as hydrateAIConfig,
+	resetAIConfigStore,
+} from '../lib/ai/ai-config-store';
 import { isAIConfigGamePath } from '../lib/game-id';
 
 const GUEST_NAV: NavItem[] = [{ label: 'Login', href: '/login', icon: 'user' }];
@@ -44,6 +47,21 @@ export function AppShell() {
 		if (!isAIConfigGamePath(window.location.pathname)) return;
 		void hydrateAIConfig();
 	}, [loading, isAuthenticated, revalidated]);
+
+	// Back can bring a page back frozen, with its old session and AI key in
+	// memory, after a sign-out or an AI change on Profile. Load both again.
+	useEffect(() => {
+		const onPageShow = (event: PageTransitionEvent) => {
+			if (!event.persisted) return;
+			resetAIConfigStore();
+			void recheckSession();
+			if (isAuthenticated && isAIConfigGamePath(window.location.pathname)) {
+				void hydrateAIConfig();
+			}
+		};
+		window.addEventListener('pageshow', onPageShow);
+		return () => window.removeEventListener('pageshow', onPageShow);
+	}, [isAuthenticated]);
 
 	useEffect(() => {
 		if (loading) return;

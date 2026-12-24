@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { render, waitFor, within } from '@testing-library/react';
+import { act, render, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { setupReactDom } from '../test/reactSetup';
-import { resetAIConfigStore } from '../lib/ai/ai-config-store';
+import { getConfigSlice, resetAIConfigStore } from '../lib/ai/ai-config-store';
 import { __resetSharedAuthUserForTests } from '../lib/auth';
 import type { AuthUser } from '../lib/auth-helpers';
 import { resetThemeStore } from '../lib/theme';
@@ -26,6 +26,17 @@ const testWindow = () => window as unknown as TestWindow;
 
 let originalFetch: typeof globalThis.fetch;
 let requests: string[];
+/** The API's answer for a signed-in user; null means signed out. */
+let savedConfig: { provider: string; modelName: string; apiKey: string } | null;
+
+/** The browser shows a page again from its back/forward cache. */
+const restorePage = () =>
+	act(async () => {
+		const event = new window.Event('pageshow');
+		Object.defineProperty(event, 'persisted', { value: true });
+		window.dispatchEvent(event);
+		await new Promise(resolve => setTimeout(resolve, 10));
+	});
 
 function renderShell(user: AuthUser | null, path = '/') {
 	testWindow().happyDOM.setURL(`http://localhost:3500${path}`);
@@ -62,13 +73,27 @@ describe('AppShell', () => {
 			configurable: true,
 			value: window.localStorage,
 		});
+		savedConfig = null;
 		globalThis.fetch = ((input: RequestInfo | URL) => {
 			const url = String(input);
 			requests.push(url);
 			if (url.endsWith('/auth/session')) {
-				return Promise.resolve(new Response('{}', { status: 401 }));
+				return Promise.resolve(
+					savedConfig
+						? Response.json({ user: USER })
+						: new Response('{}', { status: 401 })
+				);
 			}
-			return Promise.resolve(Response.json({ configurations: [] }));
+			if (url.endsWith('/full')) {
+				return Promise.resolve(Response.json(savedConfig));
+			}
+			return Promise.resolve(
+				Response.json({
+					configurations: savedConfig
+						? [{ ...savedConfig, id: 1, hasApiKey: true, isActive: true }]
+						: [],
+				})
+			);
 		}) as typeof fetch;
 	});
 
@@ -153,6 +178,38 @@ describe('AppShell', () => {
 		await waitFor(() =>
 			expect(requests.some(url => url.endsWith('/ai-config'))).toBe(true)
 		);
+	});
+
+	test('loads the AI config again when Back restores a game page', async () => {
+		savedConfig = {
+			provider: 'gemini',
+			modelName: 'gemini-2.5-pro',
+			apiKey: 'old',
+		};
+		renderShell(USER, '/shogi');
+		await waitFor(() => expect(getConfigSlice().config.apiKey).toBe('old'));
+
+		savedConfig = { provider: 'openai', modelName: 'gpt-4o', apiKey: 'new' };
+		await restorePage();
+
+		expect(getConfigSlice().config.provider).toBe('openai');
+		expect(getConfigSlice().config.apiKey).toBe('new');
+	});
+
+	test('drops the session and the AI key when Back restores a page after sign out', async () => {
+		savedConfig = {
+			provider: 'gemini',
+			modelName: 'gemini-2.5-pro',
+			apiKey: 'old',
+		};
+		const { railNav } = renderShell(USER, '/shogi');
+		await waitFor(() => expect(getConfigSlice().config.apiKey).toBe('old'));
+
+		savedConfig = null;
+		await restorePage();
+
+		expect(getConfigSlice().config.apiKey).toBe('');
+		expect(linkTexts(railNav)).toEqual(['Play', 'Puzzles', 'Login']);
 	});
 
 	test('does not load the AI config on other pages', async () => {
